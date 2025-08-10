@@ -1,0 +1,125 @@
+import { and, eq, ilike, InferSelectModel, ne, sql } from 'drizzle-orm';
+import { db } from '../../db/connection';
+import { LaundryDTO } from '../../types/laundry.dto';
+import { laundries } from '../../db/schema/laundries';
+
+type LaundriesModel = InferSelectModel<typeof laundries>;
+
+export class LaundryRepository {
+  async create(adminId: string, dto: LaundryDTO) {
+    return await db.insert(laundries).values({ ...dto, adminId });
+  }
+
+  async update(id: string, dto: LaundryDTO) {
+    console.log(dto);
+    return await db.update(laundries).set(dto).where(eq(laundries.id, id));
+  }
+
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+    laundryName?: string,
+  ): Promise<LaundriesModel[]> {
+    const offset = (page - 1) * limit;
+
+    if (laundryName) {
+      return await db
+        .select()
+        .from(laundries)
+        .where(
+          and(
+            ilike(laundries.name, `%${laundryName}%`),
+            eq(laundries.isDeleted, false),
+          ),
+        )
+        .limit(limit)
+        .offset(offset);
+    }
+    return await db.select().from(laundries).limit(limit).offset(offset);
+  }
+
+  async findByName(
+    laundryName: string,
+    adminId: string,
+  ): Promise<LaundriesModel | null> {
+    const result = await db
+      .select()
+      .from(laundries)
+      .where(
+        and(eq(laundries.name, laundryName), eq(laundries.adminId, adminId)),
+      );
+
+    return result[0] || null;
+  }
+
+  async findByEmail(
+    laundryEmail: string,
+    adminId: string,
+  ): Promise<LaundriesModel | null> {
+    const result = await db
+      .select()
+      .from(laundries)
+      .where(
+        and(eq(laundries.email, laundryEmail), ne(laundries.adminId, adminId)),
+      );
+
+    return result[0] || null;
+  }
+
+  async findByPhone(
+    laundryPhone: string,
+    adminId: string,
+  ): Promise<LaundriesModel | null> {
+    const result = await db
+      .select()
+      .from(laundries)
+      .where(
+        and(eq(laundries.phone, laundryPhone), ne(laundries.adminId, adminId)),
+      );
+
+    return result[0] || null;
+  }
+  async findByAdmin(
+    adminId: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<LaundriesModel[]> {
+    const offset = (page - 1) * limit;
+
+    const result = await db
+      .select()
+      .from(laundries)
+      .where(eq(laundries.adminId, adminId))
+      .limit(limit)
+      .offset(offset);
+    return result;
+  }
+
+  async findById(laundriesId: string): Promise<LaundriesModel | null> {
+    const result = await db
+      .select()
+      .from(laundries)
+      .where(eq(laundries.id, laundriesId));
+
+    console.log(laundriesId, result);
+    return result[0] || null;
+  }
+
+  async deleteById(laundriesId: string) {
+    await db
+      .update(laundries)
+      .set({ isDeleted: true })
+      .where(eq(laundries.id, laundriesId));
+
+    return;
+  }
+
+  async deleteAllByAdmin(adminId: string) {
+    await db
+      .update(laundries)
+      .set({ isDeleted: true })
+      .where(eq(laundries.adminId, adminId));
+
+    return;
+  }
+}

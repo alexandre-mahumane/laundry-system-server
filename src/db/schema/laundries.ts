@@ -1,0 +1,39 @@
+import {
+  boolean,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+export const laundries = pgTable('laundry', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  email: varchar('email', { length: 155 }),
+  phone: varchar('phone', { length: 15 }).unique().notNull(),
+  adminId: uuid('admin_id').notNull(),
+  location: varchar('location', { length: 255 }).notNull(),
+  hasBilling: boolean('has_billing').default(false),
+  hasEmailService: boolean('has_email_service').default(false),
+  hasSmSService: boolean('has_sms_service').default(false),
+  isDeleted: boolean('is_deleted').default(false),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const laundryService = pgTable('laundry_service', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: varchar('name').unique().notNull(),
+  price: numeric('price', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  laundryId: uuid('laundry_id')
+    .notNull()
+    .references(() => laundries.id),
+  description: text('description'),
+});

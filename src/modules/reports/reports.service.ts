@@ -1,0 +1,15 @@
+import { ReportsRepository } from './reports.repository';
+
+export class ReportsService {
+  private reportsRepository = new ReportsRepository();
+
+  async topClients(laundryId: string, groupBy: 'totalSpent' | 'totalService') {
+    return await this.reportsRepository.topClients(laundryId, groupBy);
+  }
+  async topEmployees(laundryId: string) {
+    return await this.reportsRepository.topEmployees(laundryId);
+  }
+  async ClientReports(laundryId: string, clientId: string) {
+    return await this.reportsRepository.clientReport(laundryId, clientId);
+  }
+}

@@ -1,0 +1,156 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { db } from '../../db/connection';
+import { users } from '../../db/schema/users';
+import {
+  clients,
+  laundryService,
+  orders,
+  orderService,
+} from '../../db/schemasPath';
+
+export class ReportsRepository {
+  async topClients(
+    laundryId: string,
+    groupBy: 'totalSpent' | 'totalService' = 'totalSpent',
+  ) {
+    const query = await db
+      .select({
+        id: clients.id,
+        name: clients.name,
+        totalSpent: sql<number>`SUM(${orders.value})`,
+        totalServices: sql<number>`COUNT(${orders})`,
+      })
+      .from(clients)
+      .where(eq(clients.laundryId, laundryId))
+      .innerJoin(
+        orders,
+        and(
+          eq(clients.id, orders.clientId),
+          eq(clients.laundryId, orders.laundryId),
+          eq(orders.paymentStatus, 'paid'),
+        ),
+      )
+
+      .groupBy(clients.id, clients.name)
+      .orderBy(
+        groupBy == 'totalSpent'
+          ? desc(sql`SUM(${orders.value})`)
+          : desc(sql`COUNT(${orders.clientId})`),
+      )
+      .limit(10);
+
+    return query;
+  }
+
+  async clientReport(
+    laundryId: string,
+    clientId: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<
+    Promise<{
+      currentPage: number;
+      totalItems: number;
+      totalPages: number;
+      nextPage: number | null;
+      previousPage: number | null;
+      data: any[];
+    }>
+  > {
+    const offset = (page - 1) * limit;
+
+    console.log(
+      'mn',
+      laundryId,
+      clientId,
+      await db
+        .select()
+        .from(orders)
+        .where(eq(orders.laundryId, '3589d3a5-3246-4a83-ae04-b6414252bb6f')),
+    );
+    const query = await db.execute(
+      sql`
+  SELECT o.*,
+  json_agg(
+   DISTINCT jsonb_build_object(
+    'id', c.id,
+    'name', c.name,
+    'phone', c.phone
+    )
+  ) AS client,
+
+  json_agg(
+    jsonb_build_object(
+     'id', s.id,
+          'name', s.name,
+          'price', s.price,
+          'description', s.description
+
+    )
+  ) AS services
+
+  FROM orders o
+  LEFT JOIN clients c ON c.id = o.client_id
+  LEFT JOIN order_service os ON os.order_id = o.id
+ 
+  LEFT JOIN laundry_service s ON s.id =os.service_id
+  WHERE o.client_id = ${'548f9fe6-219d-4cd8-9d71-65d90f6e21dd'} 
+  AND o.laundry_id = ${laundryId} 
+  AND o.status = 'delivered'
+ AND o.payment_status = 'paid'
+
+
+  GROUP BY o.id
+
+  LIMIT ${limit}
+  OFFSET ${offset}
+
+  `,
+    );
+
+    const countResult = await db.execute(
+      sql`
+      SELECT COUNT(*) FROM orders WHERE orders.client_id = ${clientId}
+        AND orders.laundry_id = ${laundryId} 
+        AND orders.status = 'delivered'
+        AND orders.payment_status = 'paid'
+    `,
+    );
+
+    const totalItems = Number(countResult.rows[0].count);
+    const totalPages = Math.ceil(totalItems / limit);
+
+    return {
+      currentPage: page,
+      totalItems,
+      totalPages,
+      nextPage: page < totalPages ? page + 1 : null,
+      previousPage: page > 1 ? page - 1 : null,
+      data: query.rows,
+    };
+  }
+
+  async topEmployees(laundryId: string) {
+    const query = await db
+      .select({
+        id: users.id,
+        name: users.username,
+        totalServices: sql<number>`COUNT(${orders})`,
+      })
+      .from(orders)
+      .where(eq(orders.laundryId, laundryId))
+      .innerJoin(
+        users,
+        and(
+          eq(users.id, orders.operatorId),
+          // eq(users.laundryId, orders.laundryId),
+        ),
+      )
+
+      .groupBy(users.id, users.username)
+      .orderBy(desc(sql`COUNT(${orders.operatorId})`))
+      .limit(3);
+
+    return query;
+  }
+}

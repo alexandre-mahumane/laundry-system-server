@@ -1,0 +1,136 @@
+import { OrdersDto, OrderUpdateDto } from '../../types/orders.dto';
+import { OrdersRepository } from './orders.repository';
+import { LaundryService } from '../laundry/laundry.service';
+import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
+import { ClientService } from '../client/client.service';
+import { LaundryServiceService } from '../services/laundry-service.service';
+
+export class OrdersService {
+  private ordersRepository = new OrdersRepository();
+  private laundryService = new LaundryService();
+  private clientService = new ClientService();
+  private services = new LaundryServiceService();
+  async createOrder(laundryId: string, userId: string, dto: OrdersDto) {
+    await this.laundryService.findById(laundryId);
+
+    console.log(dto);
+    const client = await this.clientService.findByPhone(
+      laundryId,
+      dto.client.phone,
+    );
+
+    console.log(client);
+    let value: number = 0;
+
+    for (const item of dto.order.serviceTypeId) {
+      const service = await this.services.findById(item);
+
+      value += service.price;
+    }
+
+    console.log(value);
+    if (client?.length != 0) {
+      const orderSaved = await this.ordersRepository.create(
+        laundryId,
+        userId,
+        client[0].id,
+        dto,
+        value,
+      );
+
+      dto.order.serviceTypeId.map(async (id) => {
+        await this.ordersRepository.saveOrderService(orderSaved.id, id);
+      });
+
+      return orderSaved;
+    }
+
+    const saveClient = await this.clientService.create(
+      laundryId,
+      userId,
+      dto.client,
+    );
+
+    const orderSaved = await this.ordersRepository.create(
+      laundryId,
+      userId,
+      saveClient.id,
+      dto,
+      value,
+    );
+
+    dto.order.serviceTypeId.map(async (id) => {
+      await this.ordersRepository.saveOrderService(orderSaved.id, id);
+    });
+
+    return orderSaved;
+  }
+
+  async updateOrder(orderId: string, dto: OrderUpdateDto) {
+    const existingOrder = await this.ordersRepository.findById(orderId);
+    if (!existingOrder) {
+      throw new NotFoundException('Pedido não encontrado');
+    }
+
+    const verifyServices = await this.ordersRepository.getOrderService(orderId);
+
+    console.log(dto.serviceTypeId);
+    const servicesIdsComing = dto.serviceTypeId.sort();
+    const servicesIdsExisting = verifyServices.sort();
+
+    if (
+      servicesIdsExisting.some(
+        (item, index) => item.orderId !== servicesIdsComing[index],
+      )
+    ) {
+      dto.serviceTypeId.map(async (id) => {
+        await this.ordersRepository.saveOrderService(orderId, id);
+      });
+    }
+    return this.ordersRepository.update(orderId, dto);
+  }
+
+  async getOrderById(orderId: string) {
+    const order = await this.ordersRepository.findById(orderId);
+    if (order == null) {
+      throw new NotFoundException('Pedido não encontrado');
+    }
+    return order;
+  }
+
+  async getOrdersByOperatorId(
+    operatorId: string,
+    page: number,
+    limit: number,
+    paymentStatus?: 'paid' | 'not_paid',
+    status?: 'in_processing' | 'ready' | 'delivered',
+  ) {
+    return this.ordersRepository.findAllByOperatorId(
+      operatorId,
+      page,
+      limit,
+      paymentStatus,
+      status,
+    );
+  }
+
+  async getOrdersByLaundryId(
+    laundryId: string,
+    operatorId?: string,
+    page: number = 1,
+    limit: number = 10,
+    phone?: string,
+    status?: 'in_processing' | 'ready' | 'delivered',
+    paymentStatus?: 'paid' | 'not_paid',
+  ) {
+    return this.ordersRepository.findAllByLaundryId(
+      laundryId,
+      operatorId,
+      page,
+      limit,
+      phone,
+      status,
+      paymentStatus,
+    );
+  }
+}

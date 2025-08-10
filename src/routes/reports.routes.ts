@@ -1,0 +1,34 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../Middleware/auth.middleware';
+import { ReportsController } from '../modules/reports/reports.controller';
+
+const reportsRoute = Router();
+
+const reportsController = new ReportsController();
+
+reportsRoute.get(
+  '/top/clients/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.topClients(request, response);
+  },
+);
+reportsRoute.get(
+  '/top/employees/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.topEmployees(request, response);
+  },
+);
+reportsRoute.get(
+  '/client/:laundryId/:clientId',
+  authenticate,
+  authorize(['admin', 'operator']),
+  (request, response) => {
+    reportsController.clientReport(request, response);
+  },
+);
+
+export default reportsRoute;
