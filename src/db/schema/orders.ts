@@ -51,3 +51,14 @@ export const orderService = pgTable('order_service', {
     .references(() => laundryService.id)
     .notNull(),
 });
+
+export const ordersDailyReports = pgTable('orders_daily_reports', {
+  id: serial('id').primaryKey(),
+  date: timestamp('date').notNull(),
+  totalOrders: numeric('total_orders', {
+    mode: 'number',
+  }).notNull(),
+  totalValue: numeric('total_value', {
+    mode: 'number',
+  }).notNull(),
+});

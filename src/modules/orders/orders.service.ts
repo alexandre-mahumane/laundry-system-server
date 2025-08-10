@@ -116,21 +116,28 @@ export class OrdersService {
 
   async getOrdersByLaundryId(
     laundryId: string,
-    operatorId?: string,
+
     page: number = 1,
     limit: number = 10,
     phone?: string,
     status?: 'in_processing' | 'ready' | 'delivered',
     paymentStatus?: 'paid' | 'not_paid',
+    startDate?: string,
+    endDate?: string,
   ) {
     return this.ordersRepository.findAllByLaundryId(
       laundryId,
-      operatorId,
       page,
       limit,
       phone,
       status,
       paymentStatus,
+      startDate,
+      endDate,
     );
   }
+
+  // async dailyReportsSeed() {
+  //   const
+  // }
 }

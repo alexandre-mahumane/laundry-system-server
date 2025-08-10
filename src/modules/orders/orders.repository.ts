@@ -132,18 +132,20 @@ export class OrdersRepository {
   }
   async findAllByLaundryId(
     laundryId: string,
-    operatorId?: string,
     page: number = 1,
     limit: number = 10,
     phone?: string,
     status?: 'in_processing' | 'ready' | 'delivered',
     paymentStatus?: 'paid' | 'not_paid',
+    startDate?: string,
+    endDate?: string,
   ): Promise<{
     currentPage: number;
     totalItems: number;
     totalPages: number;
     nextPage: number | null;
     previousPage: number | null;
+
     data: any[];
   }> {
     const offset = (page - 1) * limit;
@@ -171,6 +173,13 @@ export class OrdersRepository {
       ${status ? sql`AND o.status = ${status}` : sql``}
       ${phone ? sql`AND c.phone LIKE ${'%' + phone + '%'}` : sql``}
       ${paymentStatus ? sql`AND o.payment_status = ${paymentStatus}` : sql``}
+      ${paymentStatus ? sql`AND o.payment_status = ${paymentStatus}` : sql``}
+      ${
+        startDate && endDate
+          ? sql`AND o.order_date BETWEEN ${startDate} AND ${endDate}`
+          : sql``
+      }
+
       GROUP BY o.id, c.id
       LIMIT ${limit}
       OFFSET ${offset}
@@ -186,6 +195,12 @@ export class OrdersRepository {
       ${status ? sql`AND o.status = ${status}` : sql``}
       ${phone ? sql`AND c.phone LIKE ${'%' + phone + '%'}` : sql``}
       ${paymentStatus ? sql`AND o.payment_status = ${paymentStatus}` : sql``}
+      ${
+        startDate && endDate
+          ? sql`AND o.order_date BETWEEN ${startDate} AND ${endDate}`
+          : sql``
+      }
+
     `,
     );
 

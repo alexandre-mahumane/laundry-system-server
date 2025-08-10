@@ -41,21 +41,24 @@ export class OrdersController {
   async getOrdersByLaundryId(req: Request, res: Response) {
     const { laundryId } = req.params;
     const {
-      operatorId,
       page = 1,
       limit = 10,
       status,
       phone,
       paymentStatus,
+      startDate,
+      endDate,
     } = req.query;
     const orders = await this.ordersService.getOrdersByLaundryId(
       laundryId,
-      operatorId as string,
+
       Number(page),
       Number(limit),
       phone as string,
       status as 'in_processing' | 'ready' | 'delivered',
       paymentStatus as 'paid' | 'not_paid',
+      startDate as string,
+      endDate as string,
     );
     return res.status(200).json(orders);
   }
