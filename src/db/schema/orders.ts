@@ -52,13 +52,13 @@ export const orderService = pgTable('order_service', {
     .notNull(),
 });
 
-export const ordersDailyReports = pgTable('orders_daily_reports', {
+export const ordersDailyHistoric = pgTable('orders_daily_historic', {
   id: serial('id').primaryKey(),
-  date: timestamp('date').notNull(),
-  totalOrders: numeric('total_orders', {
+  date: varchar('date').notNull(),
+  totalServices: numeric('total_service', {
     mode: 'number',
   }).notNull(),
-  totalPaid: numeric('total_paid', {
+  totalGain: numeric('total_gain', {
     mode: 'number',
   }).notNull(),
   laundryId: uuid('laundry_id')

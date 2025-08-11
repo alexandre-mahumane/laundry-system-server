@@ -1,4 +1,5 @@
 // import 'express-async-errors';
+import './modules/orders/orders.schedule';
 import express from 'express';
 import { createServer } from 'http';
 import apiRoutes from './routes';

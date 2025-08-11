@@ -4,6 +4,7 @@ import { LaundryService } from '../laundry/laundry.service';
 import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
 import { ClientService } from '../client/client.service';
 import { LaundryServiceService } from '../services/laundry-service.service';
+import cron from 'node-cron';
 
 export class OrdersService {
   private ordersRepository = new OrdersRepository();
@@ -140,7 +141,26 @@ export class OrdersService {
   async getAll() {
     return this.ordersRepository.findAll();
   }
-  // async dailyReportsSeed() {
-  //   const
-  // }
+
+  async dailyReportsSeed() {
+    const data = await this.ordersRepository.findAll();
+    const now = new Date();
+    function pad2(num: number): string {
+      return num < 10 ? `0${num}` : `${num}`;
+    }
+
+    const getDate = `${pad2(now.getDate())}-${pad2(
+      now.getMonth() + 1,
+    )}-${now.getFullYear()}`;
+
+    data.map(async (item) => {
+      console.log({ item });
+      await this.ordersRepository.saveOrdersDailyHistoric(
+        item.laundryId,
+        item.totalGain || 0,
+        item.totalServices || 0,
+        getDate,
+      );
+    });
+  }
 }

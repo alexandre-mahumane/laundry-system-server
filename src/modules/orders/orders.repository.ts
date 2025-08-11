@@ -1,6 +1,11 @@
 import { and, between, eq, InferSelectModel, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
-import { laundryService, orders, orderService } from '../../db/schemasPath';
+import {
+  laundryService,
+  orders,
+  ordersDailyHistoric,
+  orderService,
+} from '../../db/schemasPath';
 import { OrdersDto, OrderUpdateDto } from '../../types/orders.dto';
 
 type Order = InferSelectModel<typeof orders>;
@@ -33,6 +38,16 @@ export class OrdersRepository {
     return result[0];
   }
 
+  async saveOrdersDailyHistoric(
+    laundryId: string,
+    totalServices: number,
+    totalGain: number,
+    date: string,
+  ) {
+    await db
+      .insert(ordersDailyHistoric)
+      .values({ laundryId, totalGain, totalServices, date });
+  }
   async saveOrderService(orderId: string, serviceId: string) {
     await db.insert(orderService).values({ orderId, serviceId });
   }
@@ -224,7 +239,7 @@ export class OrdersRepository {
     const month = now.getMonth();
     const day = now.getDate();
     const startDate: Date = new Date(year, month, day, 0, 0, 0);
-    const endDate: Date = new Date(year, month, day, 23, 30, 0);
+    const endDate: Date = new Date(year, month, day, 23, 59, 59);
     return db
       .select({
         laundryId: orders.laundryId,
