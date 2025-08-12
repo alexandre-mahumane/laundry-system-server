@@ -1,4 +1,4 @@
-import { and, eq, InferSelectModel, sql } from 'drizzle-orm';
+import { and, between, eq, InferSelectModel, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { laundryService, orders, orderService } from '../../db/schemasPath';
 import { OrdersDto, OrderUpdateDto } from '../../types/orders.dto';
@@ -215,5 +215,24 @@ export class OrdersRepository {
       previousPage: page > 1 ? page - 1 : null,
       data: result.rows,
     };
+  }
+
+  async findAll() {
+    const now = new Date();
+    now.toLocaleString('pt-PT');
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const day = now.getDate();
+    const startDate: Date = new Date(year, month, day, 0, 0, 0);
+    const endDate: Date = new Date(year, month, day, 23, 30, 0);
+    return db
+      .select({
+        laundryId: orders.laundryId,
+        totalGain: sql<number>`SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'paid')`,
+        totalServices: sql<number>`COUNT(*)`,
+      })
+      .from(orders)
+      .where(between(orders.orderDate, startDate, endDate))
+      .groupBy(orders.laundryId);
   }
 }

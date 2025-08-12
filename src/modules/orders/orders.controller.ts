@@ -62,4 +62,8 @@ export class OrdersController {
     );
     return res.status(200).json(orders);
   }
+
+  async getAll(req: Request, res: Response) {
+    return res.status(200).json(await this.ordersService.getAll());
+  }
 }

@@ -5,6 +5,14 @@ import { authenticate, authorize } from '../Middleware/auth.middleware';
 const orderRouter = Router();
 const ordersController = new OrdersController();
 
+orderRouter.get(
+  '/all',
+  authenticate,
+  authorize(['staff']),
+  (request, response) => {
+    ordersController.getAll(request, response);
+  },
+);
 orderRouter.post(
   '/:laundryId/:operatorId',
   authenticate,
@@ -29,6 +37,7 @@ orderRouter.get(
     ordersController.getOrderById(request, response);
   },
 );
+
 orderRouter.get(
   '/operator/:operatorId',
   authenticate,

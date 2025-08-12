@@ -137,6 +137,9 @@ export class OrdersService {
     );
   }
 
+  async getAll() {
+    return this.ordersRepository.findAll();
+  }
   // async dailyReportsSeed() {
   //   const
   // }

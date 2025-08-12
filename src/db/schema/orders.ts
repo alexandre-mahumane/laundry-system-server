@@ -58,7 +58,10 @@ export const ordersDailyReports = pgTable('orders_daily_reports', {
   totalOrders: numeric('total_orders', {
     mode: 'number',
   }).notNull(),
-  totalValue: numeric('total_value', {
+  totalPaid: numeric('total_paid', {
     mode: 'number',
   }).notNull(),
+  laundryId: uuid('laundry_id')
+    .references(() => laundries.id)
+    .notNull(),
 });
