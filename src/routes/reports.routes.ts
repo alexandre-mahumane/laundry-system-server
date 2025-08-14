@@ -23,6 +23,14 @@ reportsRoute.get(
   },
 );
 reportsRoute.get(
+  '/top/weekly-day/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.topWeeklyDayReports(request, response);
+  },
+);
+reportsRoute.get(
   '/client/:laundryId/:clientId',
   authenticate,
   authorize(['admin', 'operator']),

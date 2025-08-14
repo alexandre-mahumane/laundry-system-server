@@ -40,8 +40,8 @@ export class OrdersRepository {
 
   async saveOrdersDailyHistoric(
     laundryId: string,
-    totalServices: number,
     totalGain: number,
+    totalServices: number,
     date: string,
   ) {
     await db

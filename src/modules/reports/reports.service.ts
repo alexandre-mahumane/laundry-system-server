@@ -12,4 +12,7 @@ export class ReportsService {
   async ClientReports(laundryId: string, clientId: string) {
     return await this.reportsRepository.clientReport(laundryId, clientId);
   }
+  async topWeeklyDayReports(laundryId: string) {
+    return await this.reportsRepository.topWeeklyDay(laundryId);
+  }
 }

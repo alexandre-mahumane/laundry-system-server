@@ -153,4 +153,27 @@ export class ReportsRepository {
 
     return query;
   }
+
+  async topWeeklyDay(laundryId: string) {
+    const query = await db.execute(sql`
+
+    SELECT 
+    o.date AS _day,
+    o.total_service,
+    o.total_GAIN
+FROM orders_daily_historic o
+WHERE o.laundry_id = ${laundryId}
+  AND o.total_service > (
+        SELECT AVG(total_service)
+        FROM orders_daily_historic
+        WHERE laundry_id = ${laundryId}
+    )
+ORDER BY o.total_service DESC
+LIMIT 1
+    
+    -- GROUP BY o.id
+    `);
+
+    return query.rows;
+  }
 }
