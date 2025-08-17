@@ -21,14 +21,14 @@ export class ClientController {
 
     return res.status(200).json({ message: 'Cliente atualizado com sucesso' });
   }
-
-  async findById(req: Request, res: Response) {
+ 
+  async findById(req: Request, res: Response) { 
     const clientId = req.params.clientId;
 
     const result = await this.clientService.findById(clientId);
 
     return res.status(200).json(result);
-  }
+  } 
 
   async findByPhone(req: Request, res: Response) {
     const laundryId = req.params.laundryId;
@@ -36,8 +36,8 @@ export class ClientController {
 
     const result = await this.clientService.findByPhone(laundryId, phone);
 
-    return res.status(200).json(result);
-  }
+    return res.status(200).json(result[0]);
+  } 
 
   async findAllByOperatorId(req: Request, res: Response) {
     const operatorId = req.params.operatorId;

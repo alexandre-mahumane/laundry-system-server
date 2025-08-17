@@ -15,17 +15,10 @@ laundryRoutes.get(
   },
 );
 
-laundryRoutes.get(
-  '/:laundryId',
-  authenticate,
-  authorize(['staff']),
-  (request, response) => {
-    laundryController.findById(request, response);
-  },
-);
+
 
 laundryRoutes.get(
-  '/admin/:adminId',
+  '/info',
   authenticate,
   authorize(['admin']),
   (request, response) => {
@@ -42,6 +35,14 @@ laundryRoutes.put(
   },
 );
 
+laundryRoutes.get(
+  '/:laundryId',
+  authenticate,
+  authorize(['staff']),
+  (request, response) => {
+    laundryController.findById(request, response);
+  },
+);
 laundryRoutes.delete(
   '/:laundryId',
   authenticate,

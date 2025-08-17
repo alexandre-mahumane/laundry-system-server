@@ -23,7 +23,6 @@ export class OrdersService {
 
     for (const item of dto.order.serviceTypeId) {
       const service = await this.services.findById(item);
-      console.log('before', { service });
       value += service.price;
     }
 
@@ -36,7 +35,6 @@ export class OrdersService {
         value,
       );
 
-      console.log('after', { value });
       dto.order.serviceTypeId.map(async (id) => {
         await this.ordersRepository.saveOrderService(orderSaved.id, id);
       });
@@ -98,7 +96,7 @@ export class OrdersService {
   async getOrdersToday(orderId: string) {
     const order = await this.ordersRepository.getOrdersToday(orderId);
 
-    return order;
+    return order[0];
   }
   async ordersReceivedMoneyReportWeekly(laundryId: string) {
     const order = await this.ordersRepository.ordersReceivedMoneyReportWeekly(
@@ -134,6 +132,7 @@ export class OrdersService {
     paymentStatus?: 'paid' | 'not_paid',
     startDate?: string,
     endDate?: string,
+    orderNumber?: string,
   ) {
     return this.ordersRepository.findAllByLaundryId(
       laundryId,
@@ -144,6 +143,7 @@ export class OrdersService {
       paymentStatus,
       startDate,
       endDate,
+      orderNumber,
     );
   }
 

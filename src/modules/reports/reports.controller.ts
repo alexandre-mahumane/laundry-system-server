@@ -64,7 +64,6 @@ export class ReportsController {
   }
   async getTodayAnalytics(req: Request, res: Response) {
     const { laundryId } = req.params;
-
     const result = await this.reportsService.getTodayAnalytics(laundryId);
 
     return res.status(200).json(result);

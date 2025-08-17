@@ -15,6 +15,6 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.password, user?.password))) {
       throw new UnauthorizedException('Email ou Password inválidos');
     }
-    return tokenService(user.id, user.role);
+    return {token:tokenService(user.id, user.role), user}
   }
 }

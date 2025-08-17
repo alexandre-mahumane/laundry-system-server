@@ -7,12 +7,13 @@ export class OrdersController {
 
   async createOrder(req: Request, res: Response) {
     const { laundryId } = req.params;
-    const operatorId: string = req.user.id;
+    const operatorId: string = req.user.userId;
+    console.log(req)
     const dto: OrdersDto = req.body;
     await this.ordersService.createOrder(laundryId, operatorId, dto);
     return res.status(201).json({ message: 'Order created successfully' });
   }
-
+ 
   updateOrder = async (req: Request, res: Response) => {
     const { orderId } = req.params;
 
@@ -43,12 +44,14 @@ export class OrdersController {
     const { laundryId } = req.params;
     const {
       page = 1,
-      limit = 10,
+      limit = 10, 
       status,
       phone,
       paymentStatus,
       startDate,
       endDate,
+      orderNumber,
+
     } = req.query;
     const orders = await this.ordersService.getOrdersByLaundryId(
       laundryId,
@@ -60,6 +63,8 @@ export class OrdersController {
       paymentStatus as 'paid' | 'not_paid',
       startDate as string,
       endDate as string,
+      orderNumber as string
+
     );
     return res.status(200).json(orders);
   }

@@ -16,7 +16,7 @@ clientRoutes.get('/:clientId', (request, response) => {
 clientRoutes.get('/laundry/:laundryId', (request, response) => {
   clientController.findAllByLandry(request, response);
 });
-clientRoutes.get('/phone/:phone', (request, response) => {
+clientRoutes.get('/phone/:laundryId/:phone', (request, response) => {
   clientController.findByPhone(request, response);
 });
 clientRoutes.get('/operator/:operatorId', (request, response) => {

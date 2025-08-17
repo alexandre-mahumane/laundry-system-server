@@ -25,7 +25,7 @@ export const orders = pgTable('orders', {
   clientId: uuid('client_id')
     .references(() => clients.id)
     .notNull(),
-  laundryId: uuid('laundry_id')
+  laundryId: uuid('laundry_id') 
     .references(() => laundries.id)
     .notNull(),
   operatorId: uuid('operator_id')

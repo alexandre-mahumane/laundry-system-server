@@ -42,10 +42,9 @@ export class LaundryController {
     return response.status(200).json(result);
   }
   async findByAdmin(request: Request, response: Response) {
-    const adminId = request.params.adminId;
+    const adminId = request.user.userId;
 
     const result = await this.laundryService.findByAdmin(adminId);
-
     return response.status(200).json(result);
   }
 

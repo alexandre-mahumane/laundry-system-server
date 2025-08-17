@@ -154,6 +154,7 @@ export class OrdersRepository {
     paymentStatus?: 'paid' | 'not_paid',
     startDate?: string,
     endDate?: string,
+    orderNumber?: string,
   ): Promise<{
     currentPage: number;
     totalItems: number;
@@ -164,7 +165,6 @@ export class OrdersRepository {
     data: any[];
   }> {
     const offset = (page - 1) * limit;
-
     const result = await db.execute(
       sql`
       SELECT 
@@ -190,14 +190,22 @@ export class OrdersRepository {
       ${paymentStatus ? sql`AND o.payment_status = ${paymentStatus}` : sql``}
       ${paymentStatus ? sql`AND o.payment_status = ${paymentStatus}` : sql``}
       ${
+        orderNumber
+          ? sql`AND o.order_number LIKE ${
+              '%' + orderNumber.toUpperCase() + '%'
+            }`
+          : sql``
+      }
+      ${
         startDate && endDate
           ? sql`AND o.order_date BETWEEN ${startDate} AND ${endDate}`
           : sql``
       }
 
-      GROUP BY o.id, c.id
-      LIMIT ${limit}
-      OFFSET ${offset}
+     GROUP BY o.id, c.id
+ORDER BY o.order_date DESC
+LIMIT ${limit}
+OFFSET ${offset}
     `,
     );
 

@@ -6,12 +6,13 @@ import { createServer } from 'http';
 import apiRoutes from './routes';
 import 'dotenv/config';
 import { errorMiddleware } from './Middleware/errors.middleware';
+import cors from 'cors';
 
 const app = express();
-
 const server = createServer(app);
 app.use(express.json());
 
+app.use(cors())
 app.use('/api/v1', apiRoutes);
 
 app.use(errorMiddleware);

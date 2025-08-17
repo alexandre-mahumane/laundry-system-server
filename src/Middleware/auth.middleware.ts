@@ -18,7 +18,6 @@ export const authenticate = (
   next: NextFunction,
 ) => {
   const token = req.headers.authorization;
-
   if (!token || !token.startsWith('Bearer ')) {
     return res.status(401).json({ message: 'Token não fornecido.' });
   }
@@ -35,12 +34,13 @@ export const authenticate = (
 export const authorize = (roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = req.user;
+
     if (!user || !roles.includes(user.role)) {
       return res.status(401).json({ message: 'Usuario não autorizado.' });
     }
     next();
   };
-};
+}; 
 
 export const recoveryUserInformation = async (
   req: Request,

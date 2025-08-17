@@ -13,6 +13,8 @@ orderRouter.get(
     ordersController.ordersToday(request, response);
   },
 );
+
+
 orderRouter.get(
   '/week-analytics/:laundryId',
   authenticate,
