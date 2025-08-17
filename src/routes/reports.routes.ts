@@ -31,6 +31,14 @@ reportsRoute.get(
   },
 );
 reportsRoute.get(
+  '/top/services/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.topServiceReports(request, response);
+  },
+);
+reportsRoute.get(
   '/client/:laundryId/:clientId',
   authenticate,
   authorize(['admin', 'operator']),

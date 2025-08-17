@@ -26,7 +26,7 @@ export const laundries = pgTable('laundry', {
 
 export const laundryService = pgTable('laundry_service', {
   id: uuid('id').defaultRandom().primaryKey(),
-  name: varchar('name').unique().notNull(),
+  name: varchar('name').notNull(),
   price: numeric('price', {
     mode: 'number',
     precision: 10,

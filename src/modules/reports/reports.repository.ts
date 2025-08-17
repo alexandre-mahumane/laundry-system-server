@@ -176,4 +176,17 @@ LIMIT 1
 
     return query.rows;
   }
+
+  async topServices(laundryId: string) {
+    const query = await db.execute(
+      sql`
+        SELECT  s.name 
+        FROM laundry_service as s
+        WHERE s.laundry_id = ${laundryId}
+    
+    `,
+    );
+
+    return query.rows;
+  }
 }
