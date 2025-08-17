@@ -15,7 +15,8 @@ export class OperatorController {
 
   async createOperator(req: Request, res: Response) {
     const userDto: UserDto = req.body;
-    await this.operatorsService.createOperator(userDto);
+    const userId = req.user.userId;
+    await this.operatorsService.createOperator(userDto, userId);
 
     return res.status(201).json({ message: 'Operador criado com sucesso' });
   }
@@ -29,8 +30,7 @@ export class OperatorController {
     return res.status(200).json(result);
   }
   async findAllByAdmin(req: Request, res: Response) {
-    const adminId = req.params.adminId;
-
+    const adminId = req.user.userId;
     const result = await this.operatorsService.findAllByAdmin(adminId);
 
     return res.status(200).json(result);

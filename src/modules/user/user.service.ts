@@ -59,7 +59,7 @@ export class UserService {
     }
   }
 
-  async createUserOperator(user: UserDto) {
+  async createUserOperator(user: UserDto){
     const verifyPhone = await this.usersRepository.getByPhone(user.phone);
     const verifyEmail = await this.usersRepository.getUserByEmail(user.email);
 
@@ -73,7 +73,7 @@ export class UserService {
       throw new BadRequestException('O papel do usuario deve ser operator.');
     }
 
-    await this.usersRepository.create(user);
+   return await this.usersRepository.create(user)
   }
   async update(userId: string, dto: UserDto) {
     const user = await this.usersRepository.getById(userId);

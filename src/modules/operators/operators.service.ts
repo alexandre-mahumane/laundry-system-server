@@ -20,7 +20,7 @@ export class OperatorsService {
     if (verifyOperator.role != 'operator') {
       throw new ConflictException('O usuario não é um operador.');
     }
-
+ 
     const checkOperator = await this.findOperatorAndAssociateLaundry(operator);
 
     if (checkOperator !== null) {
@@ -31,8 +31,21 @@ export class OperatorsService {
     await this.operatorsRepository.createAssociation(operator, laundry);
   }
 
-  async createOperator(userDto: UserDto) {
-    await this.userService.createUserOperator(userDto);
+  async createOperator(userDto: UserDto, userId:string) {
+
+    
+    const res = await this.userService.createUserOperator(userDto);
+
+    const {adminType, id} =await this.userService.findUserById(userId)
+    const laundry= await this.laundryService.findByAdmin(id)
+    if(adminType !== 'single'){
+      return res
+    }
+
+    this.createAssociation(laundry[0].id, res.id)
+
+    
+
   }
   async deleteAssociation(operator: string, laundry: string) {
     await this.laundryService.findById(laundry);

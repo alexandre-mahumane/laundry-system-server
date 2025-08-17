@@ -36,7 +36,7 @@ operatorRoutes.get(
 );
 
 operatorRoutes.get(
-  '/admin/:adminId',
+  '/admin/all',
   authenticate,
   authorize(['admin']),
   (request, response) => operatorCOntroller.findAllByAdmin(request, response),
