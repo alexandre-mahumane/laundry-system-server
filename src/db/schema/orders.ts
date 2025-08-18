@@ -1,4 +1,5 @@
 import {
+  date,
   numeric,
   pgEnum,
   pgTable,
@@ -50,6 +51,7 @@ export const orderService = pgTable('order_service', {
   serviceId: uuid('service_id')
     .references(() => laundryService.id)
     .notNull(),
+  createdAt: timestamp('created_at', { mode: 'string' }).defaultNow(),
 });
 
 export const ordersDailyHistoric = pgTable('orders_daily_historic', {

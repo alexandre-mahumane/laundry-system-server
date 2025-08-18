@@ -36,4 +36,5 @@ export const laundryService = pgTable('laundry_service', {
     .notNull()
     .references(() => laundries.id),
   description: text('description'),
+  createdAt: timestamp('created_at').defaultNow(),
 });

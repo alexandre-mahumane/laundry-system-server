@@ -1,0 +1,1 @@
+ALTER TABLE "order_service" ADD COLUMN "created_at" timestamp DEFAULT now();

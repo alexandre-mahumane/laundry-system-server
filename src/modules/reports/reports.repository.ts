@@ -63,10 +63,7 @@ export class ReportsRepository {
       'mn',
       laundryId,
       clientId,
-      await db
-        .select()
-        .from(orders)
-        .where(eq(orders.laundryId, '3589d3a5-3246-4a83-ae04-b6414252bb6f')),
+      await db.select().from(orders).where(eq(orders.laundryId, laundryId)),
     );
     const query = await db.execute(
       sql`
@@ -180,11 +177,16 @@ LIMIT 1
   async topServices(laundryId: string) {
     const query = await db.execute(
       sql`
-        SELECT  s.name 
-        FROM laundry_service as s
-        WHERE s.laundry_id = ${laundryId}
-    
-    `,
+    SELECT s.id, s.name, COUNT(os.id) AS total_service, os.created_at
+    FROM laundry_service AS s
+    LEFT JOIN order_service AS os ON os.service_id = s.id
+    WHERE s.laundry_id = ${laundryId}
+      AND os.created_at >= date_trunc('month', CURRENT_DATE - interval '1 month')
+      AND os.created_at <= date_trunc('month', CURRENT_DATE)
+    GROUP BY s.id, s.name, os.created_at
+    ORDER BY total_service DESC
+    LIMIT 3
+  `,
     );
 
     return query.rows;

@@ -22,6 +22,34 @@
       "when": 1755030980103,
       "tag": "0002_tricky_dormammu",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1755547363151,
+      "tag": "0003_round_joseph",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1755547506616,
+      "tag": "0004_demonic_thunderbolt_ross",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1755547580973,
+      "tag": "0005_loose_epoch",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1755547865245,
+      "tag": "0006_chemical_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }
