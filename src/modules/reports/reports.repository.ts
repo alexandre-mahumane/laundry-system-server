@@ -91,7 +91,7 @@ export class ReportsRepository {
   LEFT JOIN order_service os ON os.order_id = o.id
  
   LEFT JOIN laundry_service s ON s.id =os.service_id
-  WHERE o.client_id = ${'548f9fe6-219d-4cd8-9d71-65d90f6e21dd'} 
+  WHERE o.client_id = ${clientId} 
   AND o.laundry_id = ${laundryId} 
   AND o.status = 'delivered'
  AND o.payment_status = 'paid'
@@ -190,5 +190,38 @@ LIMIT 1
     );
 
     return query.rows;
+  }
+
+  async topClientsMonth(
+    laundryId: string,
+    groupBy: 'totalSpent' | 'totalService' = 'totalSpent',
+  ) {
+    const query = await db
+      .select({
+        id: clients.id,
+        name: clients.name,
+        totalSpent: sql<number>`SUM(${orders.value})`,
+        totalServices: sql<number>`COUNT(${orders})`,
+      })
+      .from(clients)
+      .where(eq(clients.laundryId, laundryId))
+      .innerJoin(
+        orders,
+        and(
+          eq(clients.id, orders.clientId),
+          eq(clients.laundryId, orders.laundryId),
+          eq(orders.paymentStatus, 'paid'),
+        ),
+      )
+
+      .groupBy(clients.id, clients.name)
+      .orderBy(
+        groupBy == 'totalSpent'
+          ? desc(sql`SUM(${orders.value})`)
+          : desc(sql`COUNT(${orders.clientId})`),
+      )
+      .limit(10);
+
+    return query;
   }
 }
