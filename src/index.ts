@@ -1,5 +1,6 @@
 // import 'express-async-errors';
 import './modules/orders/orders.schedule';
+import './modules/client/jobs/generate-monthly-reports';
 import express from 'express';
 import { createServer } from 'http';
 import apiRoutes from './routes';

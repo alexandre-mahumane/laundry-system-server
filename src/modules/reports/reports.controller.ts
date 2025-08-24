@@ -4,13 +4,26 @@ import { ReportsService } from './reports.service';
 export class ReportsController {
   private reportsService = new ReportsService();
 
-  async topClients(req: Request, res: Response) {
+  // async topClients(req: Request, res: Response) {
+  //   const { laundryId } = req.params;
+  //   const groupBy = req.query.groupBy as unknown as
+  //     | 'totalSpent'
+  //     | 'totalService';
+
+  //   const result = await this.reportsService.topClients(laundryId, groupBy);
+
+  //   return res.status(200).json(result);
+  // }
+  async topClientsMonth(req: Request, res: Response) {
     const { laundryId } = req.params;
-    const groupBy = req.query.groupBy as unknown as
+    const orderBy = req.query.orderBy as unknown as
       | 'totalSpent'
       | 'totalService';
 
-    const result = await this.reportsService.topClients(laundryId, groupBy);
+    const result = await this.reportsService.topClientsMonth(
+      laundryId,
+      orderBy,
+    );
 
     return res.status(200).json(result);
   }

@@ -232,12 +232,7 @@ export class OrdersRepository {
     };
   }
 
-  async findAll() {
-    const now = new Date();
-    now.toLocaleString('pt-PT');
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const day = now.getDate();
+  async findAll(year: number, month: number, day: number) {
     const startDate: Date = new Date(year, month, day, 0, 0, 0);
     const endDate: Date = new Date(year, month, day, 23, 59, 59);
     return db

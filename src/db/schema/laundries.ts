@@ -38,3 +38,28 @@ export const laundryService = pgTable('laundry_service', {
   description: text('description'),
   createdAt: timestamp('created_at').defaultNow(),
 });
+
+export const topServices = pgTable('top_services', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  date: varchar('date').notNull(),
+  laundryId: uuid('laundry_id')
+    .references(() => laundries.id)
+    .notNull(),
+  serviceId: uuid('service_id')
+    .references(() => laundryService.id)
+    .notNull(),
+  totalOrders: numeric('total_orders', {
+    mode: 'number',
+  }).notNull(),
+  name: varchar('name').notNull(),
+  price: numeric('price', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  totalGain: numeric('total_gain', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+});

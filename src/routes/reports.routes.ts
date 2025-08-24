@@ -15,6 +15,14 @@ reportsRoute.get(
   },
 );
 reportsRoute.get(
+  '/top/clients/month/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.topClientsMonth(request, response);
+  },
+);
+reportsRoute.get(
   '/top/employees/:laundryId',
   authenticate,
   authorize(['admin']),

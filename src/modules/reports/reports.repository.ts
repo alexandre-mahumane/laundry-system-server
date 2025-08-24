@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, between, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { users } from '../../db/schema/users';
 import {
@@ -6,36 +6,48 @@ import {
   laundryService,
   orders,
   orderService,
+  topMonthlyClients,
 } from '../../db/schemasPath';
 
 export class ReportsRepository {
   async topClients(
-    laundryId: string,
-    groupBy: 'totalSpent' | 'totalService' = 'totalSpent',
+    year: number,
+    month: number,
+    day: number,
+    groupBy: 'totalSpent' | 'totalServices' = 'totalSpent',
   ) {
+    const targetMonth = month;
+
+    const startDate = new Date(2024, targetMonth, 1, 0, 0, 0);
+    const endDate = new Date(year, targetMonth + 1, 0, 25, 59, 59);
+    console.log(startDate);
+    console.log(endDate);
     const query = await db
       .select({
-        id: clients.id,
+        clientId: clients.id,
+        phone: clients.phone,
         name: clients.name,
+        laundryId: orders.laundryId,
         totalSpent: sql<number>`SUM(${orders.value})`,
-        totalServices: sql<number>`COUNT(${orders})`,
+        totalServices: sql<number>`COUNT(${orders.clientId})`,
       })
       .from(clients)
-      .where(eq(clients.laundryId, laundryId))
-      .innerJoin(
+      .where(eq(clients.id, orders.clientId))
+      .leftJoin(
         orders,
         and(
+          between(orders.orderDate, startDate, endDate),
           eq(clients.id, orders.clientId),
           eq(clients.laundryId, orders.laundryId),
           eq(orders.paymentStatus, 'paid'),
+          isNotNull(orders.value),
         ),
       )
-
-      .groupBy(clients.id, clients.name)
+      .groupBy(orders.laundryId, clients.id, clients.name)
       .orderBy(
-        groupBy == 'totalSpent'
+        groupBy === 'totalSpent'
           ? desc(sql`SUM(${orders.value})`)
-          : desc(sql`COUNT(${orders.clientId})`),
+          : desc(sql`COUNT(${orders.id})`),
       )
       .limit(10);
 
@@ -192,33 +204,29 @@ LIMIT 1
     return query.rows;
   }
 
-  async topClientsMonth(
+  async topMonthlyClientsByLaundry(
     laundryId: string,
-    groupBy: 'totalSpent' | 'totalService' = 'totalSpent',
+    orderBy: 'totalSpent' | 'totalService' = 'totalSpent',
   ) {
+    const now = new Date();
+    now.toLocaleString('pt-PT');
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const day = now.getDate();
+
     const query = await db
-      .select({
-        id: clients.id,
-        name: clients.name,
-        totalSpent: sql<number>`SUM(${orders.value})`,
-        totalServices: sql<number>`COUNT(${orders})`,
-      })
-      .from(clients)
-      .where(eq(clients.laundryId, laundryId))
-      .innerJoin(
-        orders,
+      .select()
+      .from(topMonthlyClients)
+      .where(
         and(
-          eq(clients.id, orders.clientId),
-          eq(clients.laundryId, orders.laundryId),
-          eq(orders.paymentStatus, 'paid'),
+          eq(topMonthlyClients.date, `${day}-${month}-${year}`),
+          eq(topMonthlyClients.laundryId, laundryId),
         ),
       )
-
-      .groupBy(clients.id, clients.name)
       .orderBy(
-        groupBy == 'totalSpent'
-          ? desc(sql`SUM(${orders.value})`)
-          : desc(sql`COUNT(${orders.clientId})`),
+        orderBy == 'totalSpent'
+          ? desc(topMonthlyClients.totalSpent)
+          : desc(topMonthlyClients.totalServices),
       )
       .limit(10);
 

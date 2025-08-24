@@ -2,6 +2,7 @@ import { eq, ilike, InferSelectModel, and } from 'drizzle-orm';
 import { clients } from '../../db/schemasPath';
 import { db } from '../../db/connection';
 import { ClientDto } from '../../types/client.dto';
+import { topMonthlyClients } from '../../db/schema/clients';
 
 type Client = InferSelectModel<typeof clients>;
 
@@ -85,5 +86,25 @@ export class ClientRepository {
 
   async update(clientId: string, dto: ClientDto) {
     await db.update(clients).set(dto).where(eq(clients.id, clientId));
+  }
+
+  async saveTopMonthlyClients(
+    laundryId: string,
+    clientId: string,
+    name: string,
+    phone: string,
+    totalSpent: number,
+    totalServices: number,
+    date: string,
+  ) {
+    return await db.insert(topMonthlyClients).values({
+      laundryId,
+      name,
+      phone,
+      clientId,
+      totalSpent,
+      totalServices,
+      date,
+    });
   }
 }

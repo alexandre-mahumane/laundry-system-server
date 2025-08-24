@@ -138,13 +138,17 @@ export class OrdersService {
     );
   }
 
-  async getAll() {
-    return this.ordersRepository.findAll();
-  }
+  // async getAll() {
+  //   return this.ordersRepository.findAll();
+  // }
 
   async dailyReportsSeed() {
-    const data = await this.ordersRepository.findAll();
     const now = new Date();
+    now.toLocaleString('pt-PT');
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const day = now.getDate();
+    const data = await this.ordersRepository.findAll(year, month, day);
     function pad2(num: number): string {
       return num < 10 ? `0${num}` : `${num}`;
     }
