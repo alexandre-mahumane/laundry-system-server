@@ -73,7 +73,7 @@ export class ReportsController {
 
     const result = await this.reportsService.getMonthAnalytics(laundryId);
 
-    return res.status(200).json(result);
+    return res.status(200).json(result[0]);
   }
   async ordersThisMonthVsLastMonth(req: Request, res: Response) {
     const { laundryId } = req.params;

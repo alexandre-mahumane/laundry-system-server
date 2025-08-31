@@ -18,7 +18,6 @@ export class ReportsService {
   ) {
     return await this.reportsRepository.topMonthlyClientsByLaundry(
       laundryId,
-      orderBy,
     );
   }
   async topWeeklyDayReports(laundryId: string) {

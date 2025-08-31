@@ -1,4 +1,4 @@
-import { and, between, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { users } from '../../db/schema/users';
 import { monthReport, topServices } from '../../db/schema/laundries';
@@ -9,6 +9,7 @@ import {
   orderService,
   topMonthlyClients,
 } from '../../db/schemasPath';
+import { OrdersService } from '../orders/orders.service';
 
 export class ReportsRepository {
   async topClients(
@@ -208,20 +209,45 @@ LIMIT 1
 
   async topServicesByLaundry(laundryId: string) {
     const now = new Date();
-    now.toLocaleString('pt-PT');
     const year = now.getFullYear();
-    const month = now.getMonth();
-    return await db
-      .select()
-      .from(topServices)
-      .where(
+    const month = now.getMonth(); // zero-based
+
+    const startDate = new Date(year, month, 1);
+    const endDate = new Date(year, month + 1, 1);
+
+    const totalRequests = sql<number>`COUNT(${orderService.id})`.as(
+      'totalRequests',
+    );
+    const totalGain = sql<number>`
+    COALESCE(SUM(${laundryService.price}), 0)
+  `.as('totalGain');
+
+    const result = await db
+      .select({
+        serviceId: laundryService.id,
+        serviceName: laundryService.name,
+        price: laundryService.price,
+        totalRequests,
+        totalGain,
+      })
+      .from(laundryService)
+      .leftJoin(orderService, eq(orderService.serviceId, laundryService.id))
+      .innerJoin(
+        orders,
         and(
-          eq(topServices.laundryId, laundryId),
-          eq(topServices.date, `${month}-${year}`),
+          eq(orders.id, orderService.orderId),
+          eq(orders.laundryId, laundryId),
+          eq(orders.paymentStatus, 'paid'),
+          gte(orders.orderDate, startDate),
+          lt(orders.orderDate, endDate),
         ),
       )
-      .limit(3);
+      .groupBy(laundryService.id, laundryService.name, laundryService.price)
+      .orderBy(desc(totalGain));
+
+    return result;
   }
+
   async laundryReportById(laundryId: string) {
     const now = new Date();
     now.toLocaleString('pt-PT');
@@ -238,32 +264,42 @@ LIMIT 1
       )
       .limit(1);
   }
-  async topMonthlyClientsByLaundry(
-    laundryId: string,
-    orderBy: 'totalSpent' | 'totalService' = 'totalSpent',
-  ) {
+  async topMonthlyClientsByLaundry(laundryId: string) {
     const now = new Date();
-    now.toLocaleString('pt-PT');
     const year = now.getFullYear();
     const month = now.getMonth();
 
-    const query = await db
-      .select()
-      .from(topMonthlyClients)
-      .where(
+    const startDate = new Date(year, month, 1);
+    const endDate = new Date(year, month + 1, 1);
+
+    const totalSpent = sql<number>`COALESCE(SUM(${orders.value}), 0)`.as(
+      'totalSpent',
+    );
+    const totalOrders = sql<number>`COUNT(${orders.id})`.as('totalOrders');
+
+    const result = await db
+      .select({
+        clientId: clients.id,
+        clientName: clients.name,
+        totalSpent,
+        totalOrders,
+      })
+      .from(clients)
+      .leftJoin(
+        orders,
         and(
-          eq(topMonthlyClients.date, `${month}-${year}`),
-          eq(topMonthlyClients.laundryId, laundryId),
+          eq(orders.clientId, clients.id),
+          eq(orders.laundryId, laundryId),
+          eq(orders.paymentStatus, 'paid'),
+          gte(orders.orderDate, startDate),
+          lt(orders.orderDate, endDate),
         ),
       )
-      .orderBy(
-        orderBy == 'totalSpent'
-          ? desc(topMonthlyClients.totalSpent)
-          : desc(topMonthlyClients.totalServices),
-      )
+      .groupBy(clients.id)
+      .orderBy(desc(totalSpent))
       .limit(10);
 
-    return query;
+    return result;
   }
 
   async laundryReport() {
@@ -412,11 +448,12 @@ LIMIT 1
     const query = await db.execute(sql`
     SELECT 
       COUNT(*) AS total_services,
+      COUNT(DISTINCT c.id) AS new_clients,
       SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain,
       COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_services_not_paid,
       COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_services_paid
     FROM orders AS o
-
+    LEFT JOIN clients AS c ON c.laundry_id = ${laundryId} AND c.created_at >= NOW() - interval '1 month'
     WHERE o.laundry_id = ${laundryId}
       AND o.order_date >= NOW() - interval '1 month'
 
