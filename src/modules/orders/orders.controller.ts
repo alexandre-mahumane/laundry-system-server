@@ -63,7 +63,14 @@ export class OrdersController {
     return res.status(200).json(orders);
   }
 
-  async getAll(req: Request, res: Response) {
-    return res.status(200).json(await this.ordersService.getAll());
+  // async getAll(req: Request, res: Response) {
+  //   return res.status(200).json(await this.ordersService.getAll());
+  // }
+  async ordersToday(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    return res
+      .status(200)
+      .json(await this.ordersService.getOrdersToday(laundryId));
   }
 }

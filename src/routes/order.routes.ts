@@ -6,11 +6,11 @@ const orderRouter = Router();
 const ordersController = new OrdersController();
 
 orderRouter.get(
-  '/all',
+  '/day-analytics/:laundryId',
   authenticate,
-  authorize(['staff']),
+  authorize(['admin']),
   (request, response) => {
-    ordersController.getAll(request, response);
+    ordersController.ordersToday(request, response);
   },
 );
 orderRouter.post(

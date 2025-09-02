@@ -245,4 +245,30 @@ export class OrdersRepository {
       .where(between(orders.orderDate, startDate, endDate))
       .groupBy(orders.laundryId);
   }
+
+  async getOrdersToday(laundryId: string) {
+    const now = new Date();
+
+    // Início do dia em Moçambique (00:00:00)
+    const startDate = new Date(now);
+    startDate.setHours(0, 0, 0, 0);
+
+    // Fim do dia em Moçambique (23:59:59.999)
+    const endDate = new Date(now);
+    endDate.setHours(23, 59, 59, 999);
+
+    return await db
+      .select({
+        totalReceived: sql<number>`SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'paid')`,
+        totalReceivable: sql<number>`SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'not_paid')`,
+        totalServices: sql<number>`COUNT(*)`,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.laundryId, laundryId),
+          between(orders.orderDate, startDate, endDate),
+        ),
+      );
+  }
 }

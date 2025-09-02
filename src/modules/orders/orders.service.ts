@@ -98,6 +98,11 @@ export class OrdersService {
     }
     return order;
   }
+  async getOrdersToday(orderId: string) {
+    const order = await this.ordersRepository.getOrdersToday(orderId);
+
+    return order;
+  }
 
   async getOrdersByOperatorId(
     operatorId: string,
