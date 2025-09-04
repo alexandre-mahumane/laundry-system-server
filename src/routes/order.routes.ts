@@ -13,6 +13,14 @@ orderRouter.get(
     ordersController.ordersToday(request, response);
   },
 );
+orderRouter.get(
+  '/week-analytics/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    ordersController.ordersReceivedMoneyReportWeekly(request, response);
+  },
+);
 orderRouter.post(
   '/:laundryId/:operatorId',
   authenticate,

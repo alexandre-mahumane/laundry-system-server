@@ -249,19 +249,20 @@ export class OrdersRepository {
   async getOrdersToday(laundryId: string) {
     const now = new Date();
 
-    // Início do dia em Moçambique (00:00:00)
     const startDate = new Date(now);
     startDate.setHours(0, 0, 0, 0);
 
-    // Fim do dia em Moçambique (23:59:59.999)
     const endDate = new Date(now);
     endDate.setHours(23, 59, 59, 999);
 
     return await db
       .select({
-        totalReceived: sql<number>`SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'paid')`,
-        totalReceivable: sql<number>`SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'not_paid')`,
-        totalServices: sql<number>`COUNT(*)`,
+        totalReceived: sql<number>`COALESCE(SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'paid'), 0)`,
+        totalServiceInProgress: sql<number>`COALESCE(COUNT(${orders.id}) FILTER (WHERE ${orders.status} = 'in_processing'), 0)`,
+        totalServiceInReady: sql<number>`COALESCE(COUNT(${orders.id}) FILTER (WHERE ${orders.status} = 'ready'), 0)`,
+        totalServiceInDelivered: sql<number>`COALESCE(COUNT(${orders.id}) FILTER (WHERE ${orders.status} = 'delivered'), 0)`,
+        totalReceivable: sql<number>`COALESCE(SUM(${orders.value}) FILTER (WHERE ${orders.paymentStatus} = 'not_paid'), 0)`,
+        totalServices: sql<number>`COALESCE(COUNT(*), 0)`,
       })
       .from(orders)
       .where(
@@ -270,5 +271,26 @@ export class OrdersRepository {
           between(orders.orderDate, startDate, endDate),
         ),
       );
+  }
+
+  async ordersReceivedMoneyReportWeekly(laundryId: string) {
+    const totalsByDay = await db.execute(
+      sql`
+    SELECT 
+      DATE(o.order_date) AS day,
+      COUNT(*) AS total_services,
+      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain
+    FROM orders o
+    WHERE o.laundry_id = ${laundryId}
+      AND o.order_date >= NOW() - interval '7 days'
+      AND o.order_date <= NOW()
+    GROUP BY DATE(o.order_date)
+    ORDER BY day ASC
+  `,
+    );
+
+    return {
+      totalsByDay: totalsByDay.rows,
+    };
   }
 }

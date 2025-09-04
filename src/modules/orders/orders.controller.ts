@@ -73,4 +73,13 @@ export class OrdersController {
       .status(200)
       .json(await this.ordersService.getOrdersToday(laundryId));
   }
+  async ordersReceivedMoneyReportWeekly(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    return res
+      .status(200)
+      .json(
+        await this.ordersService.ordersReceivedMoneyReportWeekly(laundryId),
+      );
+  }
 }

@@ -103,6 +103,13 @@ export class OrdersService {
 
     return order;
   }
+  async ordersReceivedMoneyReportWeekly(laundryId: string) {
+    const order = await this.ordersRepository.ordersReceivedMoneyReportWeekly(
+      laundryId,
+    );
+
+    return order;
+  }
 
   async getOrdersByOperatorId(
     operatorId: string,
