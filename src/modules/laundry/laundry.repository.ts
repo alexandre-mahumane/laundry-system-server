@@ -12,7 +12,6 @@ export class LaundryRepository {
   }
 
   async update(id: string, dto: LaundryDTO) {
-    console.log(dto);
     return await db.update(laundries).set(dto).where(eq(laundries.id, id));
   }
 
@@ -102,7 +101,6 @@ export class LaundryRepository {
       .from(laundries)
       .where(eq(laundries.id, laundriesId));
 
-    console.log(laundriesId, result);
     return result[0] || null;
   }
 

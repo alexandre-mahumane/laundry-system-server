@@ -8,6 +8,5 @@ export const tokenService = (userId: string, role: string) => {
       expiresIn: '1000h',
     },
   );
-  console.log('token', token);
   return token;
 };

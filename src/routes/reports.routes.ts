@@ -15,6 +15,46 @@ reportsRoute.get(
   },
 );
 reportsRoute.get(
+  '/months-analytics/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.getMonthsUntilNow(request, response);
+  },
+);
+reportsRoute.get(
+  '/orders-growth/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.ordersThisMonthVsLastMonth(request, response);
+  },
+);
+reportsRoute.get(
+  '/profit-growth/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.profitThisMonthVsLastMonth(request, response);
+  },
+);
+reportsRoute.get(
+  '/this-month-analytics/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.getMonthAnalytics(request, response);
+  },
+);
+reportsRoute.get(
+  '/today-analytics/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.getTodayAnalytics(request, response);
+  },
+);
+reportsRoute.get(
   '/top/clients/month/:laundryId',
   authenticate,
   authorize(['admin']),

@@ -30,4 +30,19 @@ export class ReportsService {
   async laundryReports(laundryId: string) {
     return await this.reportsRepository.laundryReportById(laundryId);
   }
+  async getMonthsUntilNow(laundryId: string) {
+    return await this.reportsRepository.getMonthsUntilNow(laundryId);
+  }
+  async getTodayAnalytics(laundryId: string) {
+    return await this.reportsRepository.getTodayAnalytics(laundryId);
+  }
+  async getMonthAnalytics(laundryId: string) {
+    return await this.reportsRepository.getMonthAnalytics(laundryId);
+  }
+  async ordersThisMonthVsLastMonth(laundryId: string) {
+    return await this.reportsRepository.ordersThisMonthVsLastMonth(laundryId);
+  }
+  async profitThisMonthVsLastMonth(laundryId: string) {
+    return await this.reportsRepository.profitThisMonthVsLastMonth(laundryId);
+  }
 }

@@ -55,6 +55,45 @@ export class ReportsController {
 
     return res.status(200).json(result);
   }
+  async getMonthsUntilNow(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.getMonthsUntilNow(laundryId);
+
+    return res.status(200).json(result);
+  }
+  async getTodayAnalytics(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.getTodayAnalytics(laundryId);
+
+    return res.status(200).json(result);
+  }
+  async getMonthAnalytics(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.getMonthAnalytics(laundryId);
+
+    return res.status(200).json(result);
+  }
+  async ordersThisMonthVsLastMonth(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.ordersThisMonthVsLastMonth(
+      laundryId,
+    );
+
+    return res.status(200).json(result);
+  }
+  async profitThisMonthVsLastMonth(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.profitThisMonthVsLastMonth(
+      laundryId,
+    );
+
+    return res.status(200).json(result);
+  }
 
   async clientReport(req: Request, res: Response) {
     const { laundryId, clientId } = req.params;

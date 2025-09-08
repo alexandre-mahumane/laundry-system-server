@@ -14,13 +14,11 @@ export class OrdersService {
   async createOrder(laundryId: string, userId: string, dto: OrdersDto) {
     await this.laundryService.findById(laundryId);
 
-    console.log(dto);
     const client = await this.clientService.findByPhone(
       laundryId,
       dto.client.phone,
     );
 
-    console.log(client);
     let value: number = 0;
 
     for (const item of dto.order.serviceTypeId) {
@@ -29,7 +27,6 @@ export class OrdersService {
       value += service.price;
     }
 
-    console.log(value);
     if (client?.length != 0) {
       const orderSaved = await this.ordersRepository.create(
         laundryId,
@@ -75,7 +72,6 @@ export class OrdersService {
 
     const verifyServices = await this.ordersRepository.getOrderService(orderId);
 
-    console.log(dto.serviceTypeId);
     const servicesIdsComing = dto.serviceTypeId.sort();
     const servicesIdsExisting = verifyServices.sort();
 
@@ -170,7 +166,6 @@ export class OrdersService {
     )}-${now.getFullYear()}`;
 
     data.map(async (item) => {
-      console.log({ item });
       await this.ordersRepository.saveOrdersDailyHistoric(
         item.laundryId,
         item.totalGain || 0,

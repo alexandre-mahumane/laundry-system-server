@@ -33,7 +33,6 @@ cron.schedule(
 
     const serviceReports = await reportsRepository.topServices();
     serviceReports.map(async (item: any) => {
-      console.log(item);
       const data = await laundryRepository.saveDataToGenerateServiceReports(
         item.name,
         item.laundry_id,

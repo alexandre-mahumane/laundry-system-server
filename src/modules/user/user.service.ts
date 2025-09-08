@@ -53,7 +53,6 @@ export class UserService {
       await this.laundryService.create(laundry[0], saveUser.id);
     }
     if (laundry.length >= 1 && saveUser.adminType == 'multi') {
-      console.log('salvei como multiiii');
       laundry.map(async (i: LaundryDTO) => {
         await this.laundryService.create(i, saveUser.id);
       });

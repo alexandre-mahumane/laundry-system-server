@@ -29,7 +29,6 @@ export const authenticate = (
   const decodeToken = jwt.verify(updatedToken, secret);
   req.user = decodeToken;
 
-  console.log(req.user);
   next();
 };
 

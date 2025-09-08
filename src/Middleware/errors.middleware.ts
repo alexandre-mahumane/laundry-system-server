@@ -8,7 +8,6 @@ export const errorMiddleware = (
   next: NextFunction,
 ) => {
   const statusCode = error.statusCode ?? 500;
-  console.log(statusCode);
   const message = error.statusCode ? error.message : 'Internal Server Error';
   console.log(error);
 

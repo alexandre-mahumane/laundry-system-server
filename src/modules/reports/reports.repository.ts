@@ -21,8 +21,7 @@ export class ReportsRepository {
 
     const startDate = new Date(2024, targetMonth, 1, 0, 0, 0);
     const endDate = new Date(year, targetMonth + 1, 0, 25, 59, 59);
-    console.log(startDate);
-    console.log(endDate);
+
     const query = await db
       .select({
         clientId: clients.id,
@@ -72,12 +71,6 @@ export class ReportsRepository {
   > {
     const offset = (page - 1) * limit;
 
-    console.log(
-      'mn',
-      laundryId,
-      clientId,
-      await db.select().from(orders).where(eq(orders.laundryId, laundryId)),
-    );
     const query = await db.execute(
       sql`
   SELECT o.*,
@@ -283,6 +276,150 @@ LIMIT 1
     WHERE o.order_date >= date_trunc('month', CURRENT_DATE - interval '1 month')
       AND o.order_date < date_trunc('month', CURRENT_DATE)
     GROUP BY o.laundry_id
+  `);
+
+    return query.rows;
+  }
+
+  async getMonthsUntilNow(laundryId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+      TO_CHAR(o.order_date, 'Month') AS month_name, -- Nome do mês (Janeiro, Fevereiro, etc.)
+      EXTRACT(MONTH FROM o.order_date) AS month_number, -- Número do mês (1–12)
+      COUNT(*) AS total_services,
+      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain,
+      COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_services_not_paid,
+      COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_services_paid
+    FROM orders o
+    WHERE o.laundry_id = ${laundryId}
+      AND EXTRACT(YEAR FROM o.order_date) = EXTRACT(YEAR FROM NOW()) -- só do ano atual
+      AND o.order_date <= NOW() -- até o mês atual
+    GROUP BY month_name, month_number
+    ORDER BY month_number ASC
+  `);
+
+    return query.rows;
+  }
+
+  async getTodayAnalytics(laundryId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+      o.order_number,
+      c.name,
+      o.value,
+      COALESCE(
+        json_agg(ls.name) FILTER (WHERE ls.id IS NOT NULL),
+        '[]'
+      ) AS services
+    FROM orders AS o
+    LEFT JOIN clients AS c ON c.id = o.client_id
+    LEFT JOIN order_service AS os ON os.order_id = o.id
+    LEFT JOIN laundry_service AS ls ON ls.id = os.service_id
+    WHERE o.laundry_id = ${laundryId}
+      AND o.order_date >= NOW() - interval '1 days'
+    GROUP BY o.id, o.order_number, c.name, o.value
+    ORDER BY o.value DESC
+    LIMIT 5
+  `);
+
+    return query.rows;
+  }
+  async ordersThisMonthVsLastMonth(laundryId: string) {
+    const query = await db.execute(sql`
+        
+    SELECT  ROUND(
+  (
+    (
+      SUM(
+        CASE 
+          WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) 
+          THEN 1 ELSE 0 
+        END
+      )::numeric 
+      - 
+      SUM(
+        CASE 
+          WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') 
+          THEN 1 ELSE 0 
+        END
+      )::numeric
+    )
+    / NULLIF(
+        SUM(
+          CASE 
+            WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') 
+            THEN 1 ELSE 0 
+          END
+        ), 0
+      ) * 100
+  ), 
+  2
+) AS percentage_growth
+
+
+
+            FROM orders AS o
+
+            WHERE o.laundry_id = ${laundryId}
+
+    `);
+
+    return query.rows[0];
+  }
+  async profitThisMonthVsLastMonth(laundryId: string) {
+    const query = await db.execute(sql`
+        
+    SELECT  ROUND(
+  (
+    (
+      SUM(
+        CASE 
+          WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) AND o.payment_status = 'paid'
+          THEN o.value ELSE 0 
+        END
+      )::numeric 
+      - 
+      SUM(
+        CASE 
+          WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND o.payment_status = 'paid'
+          THEN 1 ELSE 0 
+        END
+      )::numeric
+    )
+    / NULLIF(
+        SUM(
+          CASE 
+            WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND o.payment_status = 'paid'
+            THEN 1 ELSE 0 
+          END
+        ), 0
+      ) * 100
+  ), 
+  2
+) AS percentage_growth
+
+
+
+            FROM orders AS o
+
+            WHERE o.laundry_id = ${laundryId}
+
+    `);
+
+    return query.rows[0];
+  }
+  async getMonthAnalytics(laundryId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+      COUNT(*) AS total_services,
+      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_g[]ain,
+      COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_services_not_paid,
+      COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_services_paid
+    FROM orders AS o
+
+    WHERE o.laundry_id = ${laundryId}
+      AND o.order_date >= NOW() - interval '1 month'
+
   `);
 
     return query.rows;

@@ -7,7 +7,6 @@ export class AuthController {
 
   async login(request: Request, response: Response) {
     const dto: AuthDto = request.body;
-    console.log(dto);
     const result = await this.authService.login(dto);
 
     response.status(200).json({ token: result });
