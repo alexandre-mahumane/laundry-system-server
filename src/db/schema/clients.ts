@@ -11,7 +11,7 @@ import { laundries } from './laundries';
 export const clients = pgTable('clients', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
-  phone: varchar('phone', { length: 15 }).notNull().unique(),
+  phone: varchar('phone', { length: 15 }).notNull(),
   email: varchar('email', { length: 155 }).unique(),
   laundryId: uuid('laundry_id').notNull(),
   operatorId: uuid('operator_id').notNull(),

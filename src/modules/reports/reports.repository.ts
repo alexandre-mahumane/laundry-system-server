@@ -284,16 +284,16 @@ LIMIT 1
   async getMonthsUntilNow(laundryId: string) {
     const query = await db.execute(sql`
     SELECT 
-      TO_CHAR(o.order_date, 'Month') AS month_name, -- Nome do mês (Janeiro, Fevereiro, etc.)
-      EXTRACT(MONTH FROM o.order_date) AS month_number, -- Número do mês (1–12)
+      TO_CHAR(o.order_date, 'Month') AS month_name,
+      EXTRACT(MONTH FROM o.order_date) AS month_number,
       COUNT(*) AS total_services,
       SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain,
       COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_services_not_paid,
       COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_services_paid
     FROM orders o
     WHERE o.laundry_id = ${laundryId}
-      AND EXTRACT(YEAR FROM o.order_date) = EXTRACT(YEAR FROM NOW()) -- só do ano atual
-      AND o.order_date <= NOW() -- até o mês atual
+      AND EXTRACT(YEAR FROM o.order_date) = EXTRACT(YEAR FROM NOW()) 
+      AND o.order_date <= NOW() 
     GROUP BY month_name, month_number
     ORDER BY month_number ASC
   `);

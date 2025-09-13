@@ -60,7 +60,7 @@ export class LaundryRepository {
       .select()
       .from(laundries)
       .where(
-        and(eq(laundries.email, laundryEmail), ne(laundries.adminId, adminId)),
+        and(eq(laundries.email, laundryEmail), eq(laundries.adminId, adminId)),
       );
 
     return result[0] || null;

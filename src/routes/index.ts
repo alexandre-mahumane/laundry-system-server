@@ -7,12 +7,14 @@ import clientRoutes from './client.routes';
 import orderRouter from './order.routes';
 import serviceRoute from './service.routes';
 import reportsRoute from './reports.routes';
+import multiRoutes from './multi.routes';
 
 const apiRoutes = Router();
 
 apiRoutes.use('/users', userRoute);
 apiRoutes.use('/auth', authRoute);
 apiRoutes.use('/laundry', laundryRoutes);
+apiRoutes.use('/multi-laundries', multiRoutes);
 apiRoutes.use('/operator', operatorRoutes);
 apiRoutes.use('/client', clientRoutes);
 apiRoutes.use('/order', orderRouter);
