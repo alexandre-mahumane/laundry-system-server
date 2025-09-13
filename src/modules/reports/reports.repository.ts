@@ -412,7 +412,7 @@ LIMIT 1
     const query = await db.execute(sql`
     SELECT 
       COUNT(*) AS total_services,
-      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_g[]ain,
+      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain,
       COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_services_not_paid,
       COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_services_paid
     FROM orders AS o
@@ -420,6 +420,30 @@ LIMIT 1
     WHERE o.laundry_id = ${laundryId}
       AND o.order_date >= NOW() - interval '1 month'
 
+  `);
+
+    return query.rows;
+  }
+
+  async getAnalyticsService(laundryId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+        ls.name,
+        ls.id,
+        COUNT(os.service_id) AS total_service,
+        ROUND(
+            (COUNT(os.service_id) * 100 / SUM(COUNT(o.id)) OVER ())
+        ,0) AS service_percentage
+
+
+        FROM orders AS o 
+        LEFT JOIN order_service AS os ON os.order_id = o.id
+        LEFT JOIN laundry_service AS ls ON ls.id = os.service_id
+        
+        WHERE o.laundry_id = ${laundryId}
+
+
+        GROUP BY ls.name, ls.id
   `);
 
     return query.rows;

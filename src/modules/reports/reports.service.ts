@@ -45,4 +45,7 @@ export class ReportsService {
   async profitThisMonthVsLastMonth(laundryId: string) {
     return await this.reportsRepository.profitThisMonthVsLastMonth(laundryId);
   }
+  async getAnalyticsService(laundryId: string) {
+    return await this.reportsRepository.getAnalyticsService(laundryId);
+  }
 }

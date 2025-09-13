@@ -31,6 +31,14 @@ reportsRoute.get(
   },
 );
 reportsRoute.get(
+  '/service-analytics/:laundryId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    reportsController.getAnalyticsService(request, response);
+  },
+);
+reportsRoute.get(
   '/profit-growth/:laundryId',
   authenticate,
   authorize(['admin']),
