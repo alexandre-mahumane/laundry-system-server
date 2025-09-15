@@ -1,6 +1,5 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db } from '../../../db/connection';
-import { laundries } from '../../../db/schemasPath';
 
 export class MultiRepository {
   async getTotal(adminId: string) {
