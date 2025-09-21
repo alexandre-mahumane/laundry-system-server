@@ -149,4 +149,258 @@ FROM laundries;
 
     return query.rows;
   }
+
+  async getTopLaundries(adminId: string) {
+    const query = await db.execute(sql`
+        SELECT l.id, l.name AS name, SUM(
+                CASE 
+                    WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) 
+                     AND o.payment_status = 'paid'
+                    THEN o.value 
+                    ELSE 0 
+                END
+            )  AS profit
+
+        FROM laundry l
+        LEFT JOIN orders o ON o.laundry_id = l.id
+
+        WHERE l.admin_id = ${adminId}
+        GROUP BY l.id, name
+        ORDER BY profit desc
+
+        LIMIT 5
+    
+    `);
+
+    return query.rows;
+  }
+  async getLaundriesProfit(adminId: string) {
+    const query = await db.execute(sql`
+        SELECT l.id, l.name AS name, SUM(
+                CASE 
+                    WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) 
+                     AND o.payment_status = 'paid'
+                    THEN o.value 
+                    ELSE 0 
+                END
+            )  AS profit
+
+        FROM laundry l
+        LEFT JOIN orders o ON o.laundry_id = l.id
+
+        WHERE l.admin_id = ${adminId}
+        GROUP BY l.id, name
+        ORDER BY profit desc
+
+    
+    `);
+
+    return query.rows;
+  }
+
+  async getLaundries(adminId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+        l.id,
+        l.name, 
+        l.phone, 
+        l.email, 
+        l.location, 
+        l.status, 
+        COUNT(DISTINCT op.id) AS operators, 
+       ROUND(
+        AVG(
+            CASE 
+                WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) 
+                THEN o.value 
+            END
+        ), 
+        2
+    ) AS average_profit
+
+    FROM laundry l
+    LEFT JOIN operators_laundries op 
+        ON op.laundry_id = l.id
+    LEFT JOIN orders o 
+        ON o.laundry_id = l.id
+    WHERE l.admin_id = ${adminId}
+    GROUP BY l.id, l.name, l.phone, l.email, l.location, l.status
+
+    `);
+
+    return query.rows;
+  }
+  async getLaundriesCards(adminId: string) {
+    const query = await db.execute(sql`
+    SELECT 
+        COUNT(DISTINCT l.id) AS laundries,
+        COUNT(DISTINCT CASE WHEN l.status = 'active' THEN l.id END) AS active,
+        SUM(o.value) AS profit, 
+        COUNT(DISTINCT op.id) AS operators
+    FROM laundry l
+    LEFT JOIN operators_laundries op 
+        ON op.laundry_id = l.id
+    LEFT JOIN orders o 
+        ON o.laundry_id = l.id
+    WHERE l.admin_id = ${adminId};
+
+
+    `);
+
+    return query.rows;
+  }
+  async reportsCard(adminId: string) {
+    const query = await db.execute(sql`
+    WITH current_month AS (
+        SELECT 
+            COUNT(DISTINCT c.id) AS clients,
+            COUNT(DISTINCT o.id) AS orders,
+            SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS profit_total,
+            SUM(CASE WHEN o.payment_status = 'not_paid' THEN o.value ELSE 0 END) AS not_paid,
+            SUM(CASE WHEN o.payment_status = 'not_paid' THEN 1 ELSE 0 END) AS orders_not_paid,
+            CASE 
+                WHEN COUNT(DISTINCT o.id) > 0 THEN SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END)::numeric / COUNT(DISTINCT o.id)
+                ELSE 0
+            END AS average_profit
+        FROM laundry l
+        LEFT JOIN orders o 
+            ON o.laundry_id = l.id
+            AND DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE)
+        LEFT JOIN clients c 
+            ON c.laundry_id = l.id
+            AND DATE_TRUNC('month', c.created_at) = DATE_TRUNC('month', CURRENT_DATE)
+        WHERE l.admin_id = ${adminId}
+    ),
+    previous_month AS (
+        SELECT 
+            COUNT(DISTINCT c.id) AS clients,
+            COUNT(DISTINCT o.id) AS orders,
+            SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS profit_total,
+            CASE 
+                WHEN COUNT(DISTINCT o.id) > 0 THEN SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END)::numeric / COUNT(DISTINCT o.id)
+                ELSE 0
+            END AS average_profit
+        FROM laundry l
+        LEFT JOIN orders o 
+            ON o.laundry_id = l.id
+            AND DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
+        LEFT JOIN clients c 
+            ON c.laundry_id = l.id
+            AND DATE_TRUNC('month', c.created_at) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
+        WHERE l.admin_id = ${adminId}
+    )
+    SELECT jsonb_build_object(
+        'clients', jsonb_build_object(
+            'current', cm.clients,
+            'change_pct', COALESCE(
+                ROUND(
+                    (cm.clients - pm.clients)::numeric / NULLIF(pm.clients, 0) * 100
+                ,2), 0)
+        ),
+        'orders', jsonb_build_object(
+            'current', cm.orders,
+            'not_paid', cm.orders_not_paid,
+            'paid',cm.orders - cm.orders_not_paid,
+            'change_pct', COALESCE(
+                ROUND(
+                    (cm.orders - pm.orders)::numeric / NULLIF(pm.orders, 0) * 100
+                ,2), 0)
+        ),
+        'profit', jsonb_build_object(
+            'current', cm.profit_total,
+            'not_paid', cm.not_paid,
+            'change_pct', COALESCE(
+                ROUND(
+                    (cm.profit_total - pm.profit_total)::numeric / NULLIF(pm.profit_total, 0) * 100
+                ,2), 0)
+        ),
+        'average_profit', jsonb_build_object(
+            'current', cm.average_profit,
+            'change_pct', COALESCE(
+                ROUND(
+                    (cm.average_profit - pm.average_profit)::numeric / NULLIF(pm.average_profit, 0) * 100
+                ,2), 0)
+        )
+    ) AS metrics
+    FROM current_month cm
+    CROSS JOIN previous_month pm;
+
+    `);
+
+    return query.rows;
+  }
+
+  async monthlyEvolution(adminId: string) {
+    const query = await db.execute(sql`
+    WITH orders_agg AS (
+        SELECT 
+            EXTRACT(MONTH FROM order_date) AS month_number,
+            TO_CHAR(order_date, 'Month') AS month_name,
+            COUNT(*) AS total_services,
+            SUM(CASE WHEN payment_status = 'paid' THEN value ELSE 0 END) AS total_gain,
+            laundry_id
+        FROM orders
+        WHERE EXTRACT(YEAR FROM order_date) = EXTRACT(YEAR FROM NOW())
+        AND order_date <= NOW()
+        GROUP BY laundry_id, month_number, month_name
+    ),
+    clients_agg AS (
+        SELECT 
+            EXTRACT(MONTH FROM created_at) AS month_number,
+            COUNT(DISTINCT id) AS clients,
+            laundry_id
+        FROM clients
+        WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM NOW())
+        GROUP BY laundry_id, month_number
+    )
+    SELECT 
+        oa.month_name,
+        oa.month_number,
+        SUM(oa.total_services) AS total_services,
+        SUM(oa.total_gain) AS total_gain,
+        COALESCE(SUM(ca.clients), 0) AS new_clients
+    FROM laundry l
+    LEFT JOIN orders_agg oa ON oa.laundry_id = l.id
+    LEFT JOIN clients_agg ca ON ca.laundry_id = l.id AND ca.month_number = oa.month_number
+    WHERE l.admin_id = ${adminId}
+    GROUP BY oa.month_name, oa.month_number
+    ORDER BY oa.month_number DESC
+    LIMIT 6;
+
+    `);
+
+    return query.rows;
+  }
+
+  async getAnalyticsService(adminId: string, month?: number, year?: number) {
+    const query = await db.execute(sql`
+        WITH filtered_orders AS (
+            SELECT *
+            FROM orders
+            WHERE 1=1
+            ${
+              month ? sql`AND EXTRACT(MONTH FROM order_date) = ${month}` : sql``
+            }
+            ${year ? sql`AND EXTRACT(YEAR FROM order_date) = ${year}` : sql``}
+        )
+        SELECT 
+            ls.name,
+            ls.id,
+            COALESCE(COUNT(os.service_id), 0) AS total_service,
+            COALESCE(
+                ROUND(
+                    COUNT(os.service_id) * 100.0 / NULLIF(SUM(COUNT(o.id)) OVER (), 0),
+                    0
+                ), 
+            0) AS service_percentage
+        FROM laundry_service ls
+        LEFT JOIN order_service os ON os.service_id = ls.id
+        LEFT JOIN filtered_orders o ON o.id = os.order_id
+        LEFT JOIN laundry l ON l.id = o.laundry_id
+        WHERE l.admin_id = ${adminId}
+        GROUP BY ls.name, ls.id
+    `);
+
+    return query.rows;
+  }
 }

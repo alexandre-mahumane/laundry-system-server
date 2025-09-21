@@ -9,6 +9,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
+export const laundryStatus = pgEnum('laundry_status', ['active', 'inactive']);
 export const laundries = pgTable('laundry', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
@@ -20,6 +21,8 @@ export const laundries = pgTable('laundry', {
   hasEmailService: boolean('has_email_service').default(false),
   hasSmSService: boolean('has_sms_service').default(false),
   isDeleted: boolean('is_deleted').default(false),
+  status: laundryStatus('status').default('active'),
+
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });

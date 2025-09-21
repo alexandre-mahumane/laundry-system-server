@@ -23,6 +23,38 @@ multiRoutes.get(
   },
 );
 multiRoutes.get(
+  '/report-cards/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.reportsCard(request, response);
+  },
+);
+multiRoutes.get(
+  '/monthly-report/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.monthlyEvolution(request, response);
+  },
+);
+multiRoutes.get(
+  '/laundries-profit-now/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.monthlyEvolution(request, response);
+  },
+);
+multiRoutes.get(
+  '/service-analytics/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getAnalyticsService(request, response);
+  },
+);
+multiRoutes.get(
   '/orders-today/:adminId',
   authenticate,
   authorize(['admin']),
@@ -36,6 +68,30 @@ multiRoutes.get(
   authorize(['admin']),
   (request, response) => {
     controller.getTotalProfitAggregated(request, response);
+  },
+);
+multiRoutes.get(
+  '/top-laundries/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getTopLaundries(request, response);
+  },
+);
+multiRoutes.get(
+  '/laundries/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getLaundries(request, response);
+  },
+);
+multiRoutes.get(
+  '/laundries-cards/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getLaundriesCards(request, response);
   },
 );
 

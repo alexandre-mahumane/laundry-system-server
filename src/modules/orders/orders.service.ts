@@ -23,7 +23,7 @@ export class OrdersService {
 
     for (const item of dto.order.serviceTypeId) {
       const service = await this.services.findById(item);
-
+      console.log('before', { service });
       value += service.price;
     }
 
@@ -36,6 +36,7 @@ export class OrdersService {
         value,
       );
 
+      console.log('after', { value });
       dto.order.serviceTypeId.map(async (id) => {
         await this.ordersRepository.saveOrderService(orderSaved.id, id);
       });

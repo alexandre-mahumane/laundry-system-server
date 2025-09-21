@@ -86,9 +86,15 @@ export class ReportsController {
     return res.status(200).json(result);
   }
   async getAnalyticsService(req: Request, res: Response) {
+    const { month, year } = req.query;
     const { laundryId } = req.params;
 
-    const result = await this.reportsService.getAnalyticsService(laundryId);
+    const result = await this.reportsService.getAnalyticsService(
+      laundryId,
+
+      Number(month),
+      Number(year),
+    );
 
     return res.status(200).json(result);
   }

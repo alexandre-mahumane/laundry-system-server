@@ -15,4 +15,25 @@ export class MultiService {
   async getTotalProfitAggregated(adminId: string) {
     return this.repository.getTotalProfitAggregated(adminId);
   }
+  async getTopLaundries(adminId: string) {
+    return this.repository.getTopLaundries(adminId);
+  }
+  async getLaundries(adminId: string) {
+    return this.repository.getLaundries(adminId);
+  }
+  async getLaundriesCards(adminId: string) {
+    return this.repository.getLaundriesCards(adminId);
+  }
+  async reportsCard(adminId: string) {
+    return this.repository.reportsCard(adminId);
+  }
+  async monthlyEvolution(adminId: string) {
+    return this.repository.monthlyEvolution(adminId);
+  }
+  async getLaundriesProfit(adminId: string) {
+    return this.repository.getLaundriesProfit(adminId);
+  }
+  async getAnalyticsService(laundryId: string, month?: number, year?: number) {
+    return await this.repository.getAnalyticsService(laundryId, month, year);
+  }
 }

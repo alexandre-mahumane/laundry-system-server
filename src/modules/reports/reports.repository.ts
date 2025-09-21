@@ -425,26 +425,28 @@ LIMIT 1
     return query.rows;
   }
 
-  async getAnalyticsService(laundryId: string) {
+  async getAnalyticsService(laundryId: string, month?: number, year?: number) {
     const query = await db.execute(sql`
-    SELECT 
-        ls.name,
-        ls.id,
-        COUNT(os.service_id) AS total_service,
-        ROUND(
-            (COUNT(os.service_id) * 100 / SUM(COUNT(o.id)) OVER ())
-        ,0) AS service_percentage
-
-
-        FROM orders AS o 
+        SELECT 
+            ls.name,
+            ls.id,
+            COUNT(os.service_id) AS total_service,
+            ROUND(
+                (COUNT(os.service_id) * 100.0 / SUM(COUNT(o.id)) OVER ()), 
+                0
+            ) AS service_percentage
+        FROM orders AS o
         LEFT JOIN order_service AS os ON os.order_id = o.id
         LEFT JOIN laundry_service AS ls ON ls.id = os.service_id
-        
         WHERE o.laundry_id = ${laundryId}
-
-
+            ${
+              month
+                ? sql`AND EXTRACT(MONTH FROM o.order_date) = ${month}`
+                : sql``
+            }
+            ${year ? sql`AND EXTRACT(YEAR FROM o.order_date) = ${year}` : sql``}
         GROUP BY ls.name, ls.id
-  `);
+    `);
 
     return query.rows;
   }
