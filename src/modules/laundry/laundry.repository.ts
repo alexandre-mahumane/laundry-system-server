@@ -1,7 +1,8 @@
 import { and, eq, ilike, InferSelectModel, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { LaundryDTO } from '../../types/laundry.dto';
-import { laundries } from '../../db/schema/laundries';
+import { laundries, topServices } from '../../db/schema/laundries';
+import { tokenService } from '../auth/token.service';
 
 type LaundriesModel = InferSelectModel<typeof laundries>;
 
@@ -121,5 +122,29 @@ export class LaundryRepository {
       .where(eq(laundries.adminId, adminId));
 
     return;
+  }
+
+  async saveDataToGenerateServiceReports(
+    name: string,
+    laundryId: string,
+    date: string,
+    serviceId: string,
+    price: number,
+    totalServices: number,
+    totalGain: number,
+    totalNotPaid: number,
+    totalPaid: number,
+  ) {
+    await db.insert(topServices).values({
+      name,
+      laundryId,
+      date,
+      price,
+      serviceId,
+      totalGain,
+      totalServices,
+      totalPaid,
+      totalNotPaid,
+    });
   }
 }

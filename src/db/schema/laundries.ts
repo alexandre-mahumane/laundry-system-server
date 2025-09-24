@@ -48,7 +48,7 @@ export const topServices = pgTable('top_services', {
   serviceId: uuid('service_id')
     .references(() => laundryService.id)
     .notNull(),
-  totalOrders: numeric('total_orders', {
+  totalServices: numeric('total_services', {
     mode: 'number',
   }).notNull(),
   name: varchar('name').notNull(),
@@ -58,6 +58,16 @@ export const topServices = pgTable('top_services', {
     scale: 2,
   }).notNull(),
   totalGain: numeric('total_gain', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  totalPaid: numeric('total_gain', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  totalNotPaid: numeric('total_gain', {
     mode: 'number',
     precision: 10,
     scale: 2,

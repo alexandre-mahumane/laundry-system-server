@@ -28,10 +28,25 @@ cron.schedule(
         item.phone,
         item.totalSpent,
         item.totalServices,
-        `${day}-${month}-${year}`,
+        `${month}-${year}`,
       );
 
       console.log(data);
+    });
+
+    const serviceReports = await reportsRepository.topServices();
+    serviceReports.map(async (item: any) => {
+      await laundryRepository.saveDataToGenerateServiceReports(
+        item.name,
+        item.laundryId,
+        `${month}-${year}`,
+        item.serviceId,
+        item.price,
+        item.totalServices,
+        item.totalGain,
+        item.totalNotPaid,
+        item.totalPaid,
+      );
     });
   },
   // },

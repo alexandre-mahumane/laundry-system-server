@@ -25,6 +25,6 @@ export class ReportsService {
     return await this.reportsRepository.topWeeklyDay(laundryId);
   }
   async topServiceReports(laundryId: string) {
-    return await this.reportsRepository.topServices(laundryId);
+    return await this.reportsRepository.topServicesByLaundry(laundryId);
   }
 }

@@ -1,6 +1,7 @@
 import { and, between, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { users } from '../../db/schema/users';
+import { topServices } from '../../db/schema/laundries';
 import {
   clients,
   laundryService,
@@ -186,24 +187,49 @@ LIMIT 1
     return query.rows;
   }
 
-  async topServices(laundryId: string) {
+  async topServices() {
     const query = await db.execute(
       sql`
-    SELECT s.id, s.name, COUNT(os.id) AS total_service, os.created_at
-    FROM laundry_service AS s
-    LEFT JOIN order_service AS os ON os.service_id = s.id
-    WHERE s.laundry_id = ${laundryId}
-      AND os.created_at >= date_trunc('month', CURRENT_DATE - interval '1 month')
-      AND os.created_at <= date_trunc('month', CURRENT_DATE)
-    GROUP BY s.id, s.name, os.created_at
-    ORDER BY total_service DESC
-    LIMIT 3
-  `,
+      SELECT 
+        s.id, 
+        s.name, 
+        s.price, 
+        s.laundry_id,
+        COUNT(os.id) AS total_service, 
+        COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_paid,
+        COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_not_paid,
+        SUM(CASE WHEN o.payment_status = 'paid' THEN s.price ELSE 0 END) AS total_GAIN
+      FROM laundry_service AS s
+      LEFT JOIN order_service AS os ON os.service_id = s.id
+      LEFT JOIN orders AS o ON o.id = os.order_id
+      WHERE os.created_at >= date_trunc('month', CURRENT_DATE - interval '1 month')
+        AND os.created_at < date_trunc('month', CURRENT_DATE) + interval '1 month'
+      GROUP BY s.id, s.name, s.price
+      ORDER BY total_service DESC
+      -- LIMIT 3
+      `,
     );
 
+    console.log(query.rows);
     return query.rows;
   }
 
+  async topServicesByLaundry(laundryId: string) {
+    const now = new Date();
+    now.toLocaleString('pt-PT');
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    return await db
+      .select()
+      .from(topServices)
+      .where(
+        and(
+          eq(topServices.laundryId, laundryId),
+          eq(topServices.date, `${month}-${year}`),
+        ),
+      )
+      .limit(3);
+  }
   async topMonthlyClientsByLaundry(
     laundryId: string,
     orderBy: 'totalSpent' | 'totalService' = 'totalSpent',
@@ -212,14 +238,13 @@ LIMIT 1
     now.toLocaleString('pt-PT');
     const year = now.getFullYear();
     const month = now.getMonth();
-    const day = now.getDate();
 
     const query = await db
       .select()
       .from(topMonthlyClients)
       .where(
         and(
-          eq(topMonthlyClients.date, `${day}-${month}-${year}`),
+          eq(topMonthlyClients.date, `${month}-${year}`),
           eq(topMonthlyClients.laundryId, laundryId),
         ),
       )
