@@ -27,4 +27,7 @@ export class ReportsService {
   async topServiceReports(laundryId: string) {
     return await this.reportsRepository.topServicesByLaundry(laundryId);
   }
+  async laundryReports(laundryId: string) {
+    return await this.reportsRepository.laundryReportById(laundryId);
+  }
 }

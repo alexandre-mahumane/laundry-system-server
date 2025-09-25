@@ -1,0 +1,1 @@
+ALTER TABLE "monthly_report" ADD COLUMN "total_services" numeric(10, 2) NOT NULL;

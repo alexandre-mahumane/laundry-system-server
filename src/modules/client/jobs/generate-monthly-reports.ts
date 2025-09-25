@@ -8,7 +8,7 @@ const laundryRepository = new LaundryRepository();
 const reportsRepository = new ReportsRepository();
 
 cron.schedule(
-  '47 12 * * *',
+  '11 17 * * *',
 
   async () => {
     const now = new Date();
@@ -19,35 +19,47 @@ cron.schedule(
     // if (day == 1) {
 
     const reports = await reportsRepository.topClients(year, month, day);
-    console.log(reports);
-    reports.map(async (item: any) => {
-      const data = await clientRepository.saveTopMonthlyClients(
-        item.laundryId,
-        item.clientId,
+    // reports.map(async (item: any) => {
+    //   const data = await clientRepository.saveTopMonthlyClients(
+    //     item.laundryId,
+    //     item.clientId,
+    //     item.name,
+    //     item.phone,
+    //     item.totalSpent,
+    //     item.totalServices,
+    //     `${month}-${year}`,
+    //   );
+    // });
+
+    const serviceReports = await reportsRepository.topServices();
+    serviceReports.map(async (item: any) => {
+      console.log(item);
+      const data = await laundryRepository.saveDataToGenerateServiceReports(
         item.name,
-        item.phone,
-        item.totalSpent,
-        item.totalServices,
+        item.laundry_id,
         `${month}-${year}`,
+        item.id,
+        item.price,
+        item.total_service,
+        item.total_gain,
+        item.total_not_paid,
+        item.total_paid,
       );
 
       console.log(data);
     });
 
-    const serviceReports = await reportsRepository.topServices();
-    serviceReports.map(async (item: any) => {
-      await laundryRepository.saveDataToGenerateServiceReports(
-        item.name,
-        item.laundryId,
-        `${month}-${year}`,
-        item.serviceId,
-        item.price,
-        item.totalServices,
-        item.totalGain,
-        item.totalNotPaid,
-        item.totalPaid,
-      );
-    });
+    const monthReports = await reportsRepository.laundryReport();
+
+    // monthReports.map(async (item: any) => {
+    //   console.log(`${month}-${year}`);
+    //   const dt = await laundryRepository.saveLaundryReport(
+    //     item.laundry_id,
+    //     item.total_gain,
+    //     item.total_services,
+    //     `${month}-${year}`,
+    //   );
+    // });
   },
   // },
 );

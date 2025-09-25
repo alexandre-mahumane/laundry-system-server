@@ -62,12 +62,30 @@ export const topServices = pgTable('top_services', {
     precision: 10,
     scale: 2,
   }).notNull(),
-  totalPaid: numeric('total_gain', {
+  totalPaid: numeric('total_paid', {
     mode: 'number',
     precision: 10,
     scale: 2,
   }).notNull(),
-  totalNotPaid: numeric('total_gain', {
+  totalNotPaid: numeric('total_not_paid', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+});
+
+export const monthReport = pgTable('monthly_report', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  date: varchar('date').notNull(),
+  laundryId: uuid('laundry_id')
+    .references(() => laundries.id)
+    .notNull(),
+  totalGain: numeric('total_gain', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  totalServices: numeric('total_services', {
     mode: 'number',
     precision: 10,
     scale: 2,

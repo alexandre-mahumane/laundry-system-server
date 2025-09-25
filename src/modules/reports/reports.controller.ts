@@ -48,6 +48,13 @@ export class ReportsController {
 
     return res.status(200).json(result);
   }
+  async laundryReports(req: Request, res: Response) {
+    const { laundryId } = req.params;
+
+    const result = await this.reportsService.laundryReports(laundryId);
+
+    return res.status(200).json(result);
+  }
 
   async clientReport(req: Request, res: Response) {
     const { laundryId, clientId } = req.params;

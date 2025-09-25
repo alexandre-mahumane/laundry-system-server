@@ -1,7 +1,7 @@
 import { and, between, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { users } from '../../db/schema/users';
-import { topServices } from '../../db/schema/laundries';
+import { monthReport, topServices } from '../../db/schema/laundries';
 import {
   clients,
   laundryService,
@@ -198,7 +198,7 @@ LIMIT 1
         COUNT(os.id) AS total_service, 
         COUNT(CASE WHEN o.payment_status = 'paid' THEN 1 END) AS total_paid,
         COUNT(CASE WHEN o.payment_status = 'not_paid' THEN 1 END) AS total_not_paid,
-        SUM(CASE WHEN o.payment_status = 'paid' THEN s.price ELSE 0 END) AS total_GAIN
+        SUM(CASE WHEN o.payment_status = 'paid' THEN s.price ELSE 0 END) AS total_gain
       FROM laundry_service AS s
       LEFT JOIN order_service AS os ON os.service_id = s.id
       LEFT JOIN orders AS o ON o.id = os.order_id
@@ -210,7 +210,6 @@ LIMIT 1
       `,
     );
 
-    console.log(query.rows);
     return query.rows;
   }
 
@@ -218,7 +217,7 @@ LIMIT 1
     const now = new Date();
     now.toLocaleString('pt-PT');
     const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    const month = now.getMonth();
     return await db
       .select()
       .from(topServices)
@@ -229,6 +228,22 @@ LIMIT 1
         ),
       )
       .limit(3);
+  }
+  async laundryReportById(laundryId: string) {
+    const now = new Date();
+    now.toLocaleString('pt-PT');
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    return await db
+      .select()
+      .from(monthReport)
+      .where(
+        and(
+          eq(monthReport.laundryId, laundryId),
+          eq(monthReport.date, `${month}-${year}`),
+        ),
+      )
+      .limit(1);
   }
   async topMonthlyClientsByLaundry(
     laundryId: string,
@@ -256,5 +271,20 @@ LIMIT 1
       .limit(10);
 
     return query;
+  }
+
+  async laundryReport() {
+    const query = await db.execute(sql`
+    SELECT 
+      o.laundry_id AS laundry_id,
+      SUM(CASE WHEN o.payment_status = 'paid' THEN o.value ELSE 0 END) AS total_gain,
+      COUNT(o.id) AS total_services
+    FROM orders o 
+    WHERE o.order_date >= date_trunc('month', CURRENT_DATE - interval '1 month')
+      AND o.order_date < date_trunc('month', CURRENT_DATE)
+    GROUP BY o.laundry_id
+  `);
+
+    return query.rows;
   }
 }

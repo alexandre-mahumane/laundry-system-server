@@ -7,11 +7,11 @@ const reportsRoute = Router();
 const reportsController = new ReportsController();
 
 reportsRoute.get(
-  '/top/clients/:laundryId',
+  '/laundry/:laundryId',
   authenticate,
   authorize(['admin']),
   (request, response) => {
-    reportsController.topClients(request, response);
+    reportsController.laundryReports(request, response);
   },
 );
 reportsRoute.get(
