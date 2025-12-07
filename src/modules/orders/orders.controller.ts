@@ -6,7 +6,8 @@ export class OrdersController {
   private ordersService = new OrdersService();
 
   async createOrder(req: Request, res: Response) {
-    const { laundryId, operatorId } = req.params;
+    const { laundryId } = req.params;
+    const operatorId: string = req.user.id;
     const dto: OrdersDto = req.body;
     await this.ordersService.createOrder(laundryId, operatorId, dto);
     return res.status(201).json({ message: 'Order created successfully' });

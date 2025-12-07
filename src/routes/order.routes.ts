@@ -22,7 +22,7 @@ orderRouter.get(
   },
 );
 orderRouter.post(
-  '/:laundryId/:operatorId',
+  '/:laundryId',
   authenticate,
   authorize(['admin', 'operator']),
   (request, response) => {
