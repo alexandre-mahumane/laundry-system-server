@@ -62,8 +62,11 @@ export class MultiController {
   }
   async monthlyEvolution(request: Request, response: Response) {
     const { adminId } = request.params;
-
-    const result = await this.service.monthlyEvolution(adminId);
+    const { laundryId } = request.query;
+    const result = await this.service.monthlyEvolution(
+      adminId,
+      laundryId as string,
+    );
 
     return response.status(200).json(result);
   }

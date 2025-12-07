@@ -27,8 +27,8 @@ export class MultiService {
   async reportsCard(adminId: string) {
     return this.repository.reportsCard(adminId);
   }
-  async monthlyEvolution(adminId: string) {
-    return this.repository.monthlyEvolution(adminId);
+  async monthlyEvolution(adminId: string, laundryId?: string) {
+    return this.repository.monthlyEvolution(adminId, laundryId);
   }
   async getLaundriesProfit(adminId: string) {
     return this.repository.getLaundriesProfit(adminId);

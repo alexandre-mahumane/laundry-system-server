@@ -11,8 +11,9 @@ SELECT
         WHERE DATE_TRUNC('month', created_at) = DATE_TRUNC('month', CURRENT_DATE)
     ) AS total_created_this_month
 FROM laundry
-WHERE laundry.admin_Id = ${adminId};
+WHERE laundry.admin_Id = ${adminId}
 
+GROUP BY laundries
     `,
     );
 
@@ -210,13 +211,12 @@ FROM laundries;
         COUNT(DISTINCT op.id) AS operators, 
        ROUND(
         AVG(
-            CASE 
-                WHEN DATE_TRUNC('month', o.order_date) = DATE_TRUNC('month', CURRENT_DATE) 
-                THEN o.value 
-            END
+               o.value 
         ), 
         2
-    ) AS average_profit
+    ) AS average_profit,
+    SUM(o.value) AS total_profit,
+    COUNT(DISTINCT o.id) AS total_orders
 
     FROM laundry l
     LEFT JOIN operators_laundries op 
@@ -330,16 +330,18 @@ FROM laundries;
     return query.rows;
   }
 
-  async monthlyEvolution(adminId: string) {
+  async monthlyEvolution(adminId: string, laundryId?: string) {
     const query = await db.execute(sql`
     WITH orders_agg AS (
         SELECT 
             EXTRACT(MONTH FROM order_date) AS month_number,
             TO_CHAR(order_date, 'Month') AS month_name,
-            COUNT(*) AS total_services,
+            COUNT(*) AS total_services, 
+            mode() WITHIN GROUP (ORDER BY os.service_id) AS most_requested_service,
             SUM(CASE WHEN payment_status = 'paid' THEN value ELSE 0 END) AS total_gain,
             laundry_id
         FROM orders
+        LEFT JOIN order_service os ON os.order_id = orders.id
         WHERE EXTRACT(YEAR FROM order_date) = EXTRACT(YEAR FROM NOW())
         AND order_date <= NOW()
         GROUP BY laundry_id, month_number, month_name
@@ -357,13 +359,17 @@ FROM laundries;
         oa.month_name,
         oa.month_number,
         SUM(oa.total_services) AS total_services,
+        ls.name AS most_requested_service,
         SUM(oa.total_gain) AS total_gain,
         COALESCE(SUM(ca.clients), 0) AS new_clients
     FROM laundry l
     LEFT JOIN orders_agg oa ON oa.laundry_id = l.id
+    LEFT JOIN laundry_service ls ON ls.id = oa.most_requested_service
     LEFT JOIN clients_agg ca ON ca.laundry_id = l.id AND ca.month_number = oa.month_number
-    WHERE l.admin_id = ${adminId}
-    GROUP BY oa.month_name, oa.month_number
+    WHERE l.admin_id = ${adminId} ${
+      laundryId ? sql`AND l.id = ${laundryId}` : sql``
+    }
+    GROUP BY oa.month_name, oa.month_number, ls.name
     ORDER BY oa.month_number DESC
     LIMIT 6;
 
