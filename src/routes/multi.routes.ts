@@ -22,5 +22,21 @@ multiRoutes.get(
     controller.getTotalProfit(request, response);
   },
 );
+multiRoutes.get(
+  '/orders-today/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getOrdersToday(request, response);
+  },
+);
+multiRoutes.get(
+  '/profit/all/:adminId',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getTotalProfitAggregated(request, response);
+  },
+);
 
 export default multiRoutes;

@@ -6,8 +6,7 @@ export class OperatorController {
   private operatorsService = new OperatorsService();
 
   async createAssociation(req: Request, res: Response) {
-    const laundryId = req.params.laundryId;
-    const operatorId = req.params.operatorId;
+    const { laundryId, operatorId } = req.body;
 
     await this.operatorsService.createAssociation(laundryId, operatorId);
 

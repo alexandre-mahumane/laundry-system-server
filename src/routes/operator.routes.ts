@@ -13,7 +13,7 @@ operatorRoutes.post(
   (request, response) => operatorCOntroller.createOperator(request, response),
 );
 operatorRoutes.post(
-  '/:laundryId/:operatorId',
+  '/associate',
   authenticate,
   authorize(['admin']),
   (request, response) =>

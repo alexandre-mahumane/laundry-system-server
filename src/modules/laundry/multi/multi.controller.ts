@@ -18,4 +18,18 @@ export class MultiController {
 
     return response.status(200).json(result);
   }
+  async getOrdersToday(request: Request, response: Response) {
+    const { adminId } = request.params;
+
+    const result = await this.service.getOrdersToday(adminId);
+
+    return response.status(200).json(result);
+  }
+  async getTotalProfitAggregated(request: Request, response: Response) {
+    const { adminId } = request.params;
+
+    const result = await this.service.getTotalProfitAggregated(adminId);
+
+    return response.status(200).json(result);
+  }
 }
