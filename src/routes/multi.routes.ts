@@ -7,7 +7,7 @@ const multiRoutes = express.Router();
 const controller = new MultiController();
 
 multiRoutes.get(
-  '/all/:adminId',
+  '/all',
   authenticate,
   authorize(['admin']),
   (request, response) => {
@@ -31,7 +31,7 @@ multiRoutes.get(
   },
 );
 multiRoutes.get(
-  '/monthly-report/:adminId',
+  '/monthly-report',
   authenticate,
   authorize(['admin']),
   (request, response) => {
@@ -71,7 +71,7 @@ multiRoutes.get(
   },
 );
 multiRoutes.get(
-  '/top-laundries/:adminId',
+  '/top-laundries',
   authenticate,
   authorize(['admin']),
   (request, response) => {
@@ -87,11 +87,38 @@ multiRoutes.get(
   },
 );
 multiRoutes.get(
-  '/laundries-cards/:adminId',
+  '/laundries-cards',
   authenticate,
   authorize(['admin']),
   (request, response) => {
     controller.getLaundriesCards(request, response);
+  },
+);
+
+multiRoutes.get(
+  '/orders-per-day',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getOrdersPerDay(request, response);
+  },
+);
+
+multiRoutes.get(
+  '/operator-performance',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getOperatorPerformance(request, response);
+  },
+);
+
+multiRoutes.get(
+  '/laundry-service-performance',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => {
+    controller.getLaundryServicePerformance(request, response);
   },
 );
 

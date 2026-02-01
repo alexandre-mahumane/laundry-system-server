@@ -36,4 +36,15 @@ export class MultiService {
   async getAnalyticsService(laundryId: string, month?: number, year?: number) {
     return await this.repository.getAnalyticsService(laundryId, month, year);
   }
+  async getOrdersPerDay(adminId: string) {
+    return await this.repository.getOrdersPerDay(adminId);
+  }
+
+  async getOperatorPerformance(adminId: string) {
+    return await this.repository.getOperatorPerformance(adminId);
+  }
+
+  async getLaundryServicePerformance(adminId: string) {
+    return await this.repository.getLaundryServicePerformance(adminId);
+  }
 }

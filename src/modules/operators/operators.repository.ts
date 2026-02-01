@@ -1,5 +1,5 @@
 import { and, desc, eq, InferSelectModel } from 'drizzle-orm';
-import { operatorsLaundries, users } from '../../db/schemasPath';
+import { laundries, operatorsLaundries, users } from '../../db/schemasPath';
 import { db } from '../../db/connection';
 
 export type OperatorLaundry = InferSelectModel<typeof operatorsLaundries>;
@@ -22,10 +22,11 @@ export class OperatorRepository {
       .from(operatorsLaundries)
       .where(eq(operatorsLaundries.laundryId, laundryId))
       .leftJoin(users, eq(operatorsLaundries.operatorId, users.id))
+      .leftJoin(laundries, eq(operatorsLaundries.laundryId, laundries.id))
         .orderBy(desc(operatorsLaundries.id));
 
 
-    return result.map((row) => row.users) || null;
+    return result.map((row) => ({...row.users, laundry: row.laundry?.name, laundryId: row.laundry?.id})) || null;
   }
 
   async createAssociation(operatorId: string, laundryId: string) {
@@ -43,5 +44,14 @@ export class OperatorRepository {
           eq(operatorsLaundries.laundryId, laundryId),
         ),
       );
+  }
+
+  async findLaundryIdByOperator(operatorId: string): Promise<string | null> {
+    const result = await db
+      .select()
+      .from(operatorsLaundries)
+      .where(eq(operatorsLaundries.operatorId, operatorId));
+
+    return result[0]?.laundryId || null;
   }
 }

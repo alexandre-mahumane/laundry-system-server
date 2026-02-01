@@ -69,11 +69,10 @@ export class UserService {
 
     user.password = await bcrypt.hash(user.password, 10);
 
-    if (user.role !== 'operator') {
-      throw new BadRequestException('O papel do usuario deve ser operator.');
-    }
+  const {laundryId, ...rest} = user
 
-   return await this.usersRepository.create(user)
+  console.log({...rest, role:'operator'})
+   return await this.usersRepository.create({...rest, role:'operator'})
   }
   async update(userId: string, dto: UserDto) {
     const user = await this.usersRepository.getById(userId);

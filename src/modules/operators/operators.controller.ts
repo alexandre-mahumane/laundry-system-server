@@ -44,4 +44,12 @@ export class OperatorController {
 
     res.status(200).json({ message: 'Associação apagada com sucesso' });
   }
+
+  async transferOperator(req: Request, res: Response) {
+    const { operatorId, newLaundryId } = req.body;
+
+    const result = await this.operatorsService.transferOperator(operatorId, newLaundryId);
+
+    res.status(200).json(result);
+  }
 }

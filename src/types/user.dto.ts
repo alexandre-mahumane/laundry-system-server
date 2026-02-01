@@ -9,6 +9,7 @@ export const UserZod = z.object({
   status: userStatusEnum,
   adminType: adminTypeEnumZod.optional(),
   role: userRoleEnumZod,
+  laundryId: z.string().optional(),
 });
 
 export type UserDto = z.infer<typeof UserZod>;

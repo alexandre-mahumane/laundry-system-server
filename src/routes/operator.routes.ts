@@ -42,4 +42,11 @@ operatorRoutes.get(
   (request, response) => operatorCOntroller.findAllByAdmin(request, response),
 );
 
+operatorRoutes.put(
+  '/transfer',
+  authenticate,
+  authorize(['admin']),
+  (request, response) => operatorCOntroller.transferOperator(request, response),
+);
+
 export default operatorRoutes;

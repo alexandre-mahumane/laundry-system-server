@@ -6,6 +6,7 @@ import {
   NotFoundError,
 } from '../../helpers/GlobalException/api.error';
 import { UserDto } from '../../types/user.dto';
+import { BadRequestException } from '../../helpers/GlobalException/badrequest.exception';
 
 export class OperatorsService {
   private operatorsRepository = new OperatorRepository();
@@ -32,17 +33,13 @@ export class OperatorsService {
   }
 
   async createOperator(userDto: UserDto, userId:string) {
-
     
     const res = await this.userService.createUserOperator(userDto);
 
-    const {adminType, id} =await this.userService.findUserById(userId)
-    const laundry= await this.laundryService.findByAdmin(id)
-    if(adminType !== 'single'){
-      return res
-    }
-
-    this.createAssociation(laundry[0].id, res.id)
+  if(!userDto?.laundryId){
+    throw new BadRequestException('Lavandaria invalida')
+  }
+  return await this.createAssociation(userDto?.laundryId, res.id)
 
     
 
@@ -86,18 +83,59 @@ export class OperatorsService {
 
   async findAllByAdmin(adminId: string) {
     const laundries = await this.laundryService.findByAdmin(adminId);
+    
+    if (laundries.length === 0) {
+      return [];
+    }
 
-    if (laundries.length == 1) {
+    if (laundries.length === 1) {
       return await this.findAllByLaundry(laundries[0].id);
     }
 
-    const result: any = [];
-
-    laundries.map(async (laundry) => {
-      const data = await this.findAllByLaundry(laundry.id);
-      result.push(data);
+    const operatorsPromises = laundries.map(async (laundry) => {
+      return await this.findAllByLaundry(laundry.id);
     });
 
+    const operatorsArrays = await Promise.all(operatorsPromises);
+    
+    const result = operatorsArrays.flat().filter(Boolean);
+    
     return result;
+  }
+
+  async transferOperator(operatorId: string, newLaundryId: string) {
+    const verifyOperator = await this.userService.findUserById(operatorId);
+    if (verifyOperator.role !== 'operator') {
+      throw new ConflictException('O usuário não é um operador.');
+    }
+
+    await this.laundryService.findById(newLaundryId);
+
+    const currentAssociation = await this.findOperatorAndAssociateLaundry(operatorId);
+    
+    if (!currentAssociation) {
+      await this.operatorsRepository.createAssociation(operatorId, newLaundryId);
+      return { message: 'Operador associado à lavandaria com sucesso' };
+    }
+
+    const currentLaundryId = await this.operatorsRepository.findLaundryIdByOperator(operatorId);
+    
+    if (!currentLaundryId) {
+      throw new ConflictException('Não foi possível encontrar a lavandaria atual do operador.');
+    }
+    
+    if (currentLaundryId === newLaundryId) {
+      throw new ConflictException('O operador já está associado a esta lavandaria.');
+    }
+
+    await this.operatorsRepository.deleteAssociation(operatorId, currentLaundryId);
+    
+    await this.operatorsRepository.createAssociation(operatorId, newLaundryId);
+
+    return { 
+      message: 'Operador transferido com sucesso',
+      oldLaundryId: currentLaundryId,
+      newLaundryId 
+    };
   }
 }

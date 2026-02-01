@@ -175,4 +175,38 @@ export class OrdersService {
       );
     });
   }
+
+  async getOrdersByLaundryLast3Days(laundryId: string) {
+    const threeDaysAgo = new Date();
+    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+    
+    const startDate = threeDaysAgo.toISOString().split('T')[0];
+    const endDate = new Date().toISOString().split('T')[0];
+    
+    const result = await this.ordersRepository.findAllByLaundryId(
+      laundryId,
+      1,
+      1000,
+      undefined,
+      undefined,
+      undefined,
+      startDate,
+      endDate
+    );
+    
+    return result.data || [];
+  }
+
+  async getPendingOrdersByLaundry(laundryId: string) {
+    const result = await this.ordersRepository.findAllByLaundryId(
+      laundryId,
+      1,
+      1000,
+      undefined,
+      'in_processing',
+      undefined
+    );
+    
+    return result.data || [];
+  }
 }

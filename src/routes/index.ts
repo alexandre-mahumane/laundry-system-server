@@ -8,6 +8,7 @@ import orderRouter from './order.routes';
 import serviceRoute from './service.routes';
 import reportsRoute from './reports.routes';
 import multiRoutes from './multi.routes';
+import dashboardRoutes from './dashboard.routes';
 
 const apiRoutes = Router();
 
@@ -20,5 +21,6 @@ apiRoutes.use('/client', clientRoutes);
 apiRoutes.use('/order', orderRouter);
 apiRoutes.use('/service', serviceRoute);
 apiRoutes.use('/reports', reportsRoute);
+apiRoutes.use('/dashboard', dashboardRoutes);
 
 export default apiRoutes;
