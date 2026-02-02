@@ -17,18 +17,23 @@ export const authenticate = (
   res: Response,
   next: NextFunction,
 ) => {
-  const token = req.headers.authorization;
-  if (!token || !token.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Token não fornecido.' });
+  try {
+    const token = req.headers.authorization;
+    if (!token || !token.startsWith('Bearer ')) {
+      return res.status(401).json({ message: 'Token não fornecido.' });
+    }
+
+    const updatedToken = token.replace('Bearer ', '');
+
+    const secret = process.env.JWT_SECRET as string;
+    const decodeToken = jwt.verify(updatedToken, secret);
+    req.user = decodeToken;
+
+    next();
+  } catch (error: any) {
+    console.error('Authentication error:', error.message);
+    return res.status(401).json({ message: 'Token inválido ou expirado.' });
   }
-
-  const updatedToken = token.replace('Bearer ', '');
-
-  const secret = process.env.JWT_SECRET as string;
-  const decodeToken = jwt.verify(updatedToken, secret);
-  req.user = decodeToken;
-
-  next();
 };
 
 export const authorize = (roles: string[]) => {

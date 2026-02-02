@@ -6,10 +6,12 @@ export class MultiRepository {
     const query = await db.execute(
       sql`
 SELECT 
-   *
-FROM laundry
-WHERE laundry.admin_Id = ${adminId}
-
+   l.*,
+   COALESCE(sa.sms_allocated, 0) as sms_allocated,
+   COALESCE(sa.sms_consumed, 0) as sms_consumed
+FROM laundry l
+LEFT JOIN sms_allocation sa ON sa.company_id = l.id
+WHERE l.admin_Id = ${adminId}
     `,
     );
 

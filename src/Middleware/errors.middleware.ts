@@ -9,7 +9,17 @@ export const errorMiddleware = (
 ) => {
   const statusCode = error.statusCode ?? 500;
   const message = error.statusCode ? error.message : 'Internal Server Error';
-  console.log(error);
 
-  return res.status(statusCode).json({ message });
+  console.error('Error caught by middleware:', {
+    statusCode,
+    message: error.message,
+    stack: error.stack,
+    path: req.path,
+    method: req.method,
+  });
+
+  return res.status(statusCode).json({
+    message,
+    ...(process.env.NODE_ENV === 'development' && { stack: error.stack }),
+  });
 };

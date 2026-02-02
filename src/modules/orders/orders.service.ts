@@ -5,12 +5,14 @@ import { NotFoundException } from '../../helpers/GlobalException/notfound.except
 import { ClientService } from '../client/client.service';
 import { LaundryServiceService } from '../services/laundry-service.service';
 import cron from 'node-cron';
+import { SmsService } from '../sms/sms.service';
 
 export class OrdersService {
   private ordersRepository = new OrdersRepository();
   private laundryService = new LaundryService();
   private clientService = new ClientService();
   private services = new LaundryServiceService();
+  private smsService = new SmsService();
   async createOrder(laundryId: string, userId: string, dto: OrdersDto) {
     await this.laundryService.findById(laundryId);
 
@@ -83,7 +85,24 @@ export class OrdersService {
         await this.ordersRepository.saveOrderService(orderId, id);
       });
     }
-    return this.ordersRepository.update(orderId, dto);
+    const result = await this.ordersRepository.update(orderId, dto);
+
+    if (dto.status === 'ready' && existingOrder.status !== 'ready') {
+       try {
+         const client = await this.clientService.findById(existingOrder.clientId);
+         if (client) {
+             await this.smsService.sendOrderReadySms(
+                 existingOrder.laundryId, 
+                 client.phone, 
+                 existingOrder.orderNumber
+             );
+         }
+       } catch (error) {
+         console.error('Failed to send SMS:', error);
+       }
+    }
+    
+    return result;
   }
 
   async getOrderById(orderId: string) {
