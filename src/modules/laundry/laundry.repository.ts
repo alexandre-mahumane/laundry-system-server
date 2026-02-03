@@ -2,11 +2,23 @@ import { and, eq, ilike, InferSelectModel, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/connection';
 import { LaundryDTO } from '../../types/laundry.dto';
 import { laundries, monthReport, topServices } from '../../db/schema/laundries';
+import { operatorsLaundries } from '../../db/schema/operators_laundry';
 import { tokenService } from '../auth/token.service';
 
 type LaundriesModel = InferSelectModel<typeof laundries>;
 
 export class LaundryRepository {
+  async findByOperator(operatorId: string): Promise<LaundriesModel | null> {
+    const result = await db
+      .select({
+        laundry: laundries,
+      })
+      .from(operatorsLaundries)
+      .innerJoin(laundries, eq(laundries.id, operatorsLaundries.laundryId))
+      .where(eq(operatorsLaundries.operatorId, operatorId));
+
+    return result[0]?.laundry || null;
+  }
   async create(adminId: string, dto: LaundryDTO) {
     return await db.insert(laundries).values({ ...dto, adminId });
   }

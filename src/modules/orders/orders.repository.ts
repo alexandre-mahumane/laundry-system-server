@@ -49,7 +49,8 @@ export class OrdersRepository {
       .values({ laundryId, totalGain, totalServices, date });
   }
   async saveOrderService(orderId: string, serviceId: string) {
-    await db.insert(orderService).values({ orderId, serviceId });
+  
+    return await db.insert(orderService).values({ orderId, serviceId });
   }
 
   async getOrderService(orderId: string) {
@@ -65,6 +66,47 @@ export class OrdersRepository {
   async findById(orderId: string): Promise<Order | null> {
     const result = await db.select().from(orders).where(eq(orders.id, orderId));
     return result[0] || null;
+  }
+
+  async findByIdWithRelations(orderId: string): Promise<any | null> {
+    const result = await db.execute(
+      sql`
+      SELECT 
+        o.id,
+        o.order_number AS "orderNumber",
+        o.client_id AS "clientId",
+        o.laundry_id AS "laundryId",
+        o.operator_id AS "operatorId",
+        o.status,
+        o.description,
+        o.value,
+        o.payment_status AS "paymentStatus",
+        o.order_date AS "orderDate",
+        o.updated_at AS "updatedAt",
+        jsonb_build_object(
+          'id', c.id,
+          'name', c.name,
+          'phone', c.phone
+        ) AS client,
+        COALESCE(
+          json_agg(DISTINCT jsonb_build_object(
+            'id', s.id,
+            'name', s.name,
+            'price', s.price,
+            'description', s.description
+          )) FILTER (WHERE s.id IS NOT NULL),
+          '[]'
+        ) AS services
+      FROM orders o
+      LEFT JOIN clients c ON c.id = o.client_id
+      LEFT JOIN order_service os ON os.order_id = o.id
+      LEFT JOIN laundry_service s ON s.id = os.service_id
+      WHERE o.id = ${orderId}
+      GROUP BY o.id, c.id
+    `,
+    );
+
+    return result.rows[0] || null;
   }
 
   async findAllByOperatorId(

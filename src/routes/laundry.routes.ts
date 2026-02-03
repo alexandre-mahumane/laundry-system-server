@@ -20,11 +20,21 @@ laundryRoutes.get(
 laundryRoutes.get(
   '/info',
   authenticate,
-  authorize(['admin']),
+  authorize(['admin', 'operator']),
   (request, response) => {
     laundryController.findByAdmin(request, response);
   },
 );
+
+laundryRoutes.get(
+  '/operator-info',
+  authenticate,
+  authorize(['operator']),
+  (request, response) => {
+    laundryController.findByOperator(request, response);
+  },
+);
+
 
 laundryRoutes.put(
   '/:laundryId',

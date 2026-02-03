@@ -67,6 +67,15 @@ export class LaundryService {
     return laundry;
   }
 
+  async findByOperator(operatorId: string) {
+    const laundry = await this.laundryRepository.findByOperator(operatorId);
+
+    if (laundry == null)
+      throw new NotFoundException('Lavandaria não encontrada para este operador');
+
+    return laundry;
+  }
+
   async deleteById(laundryId: string) {
     await this.findById(laundryId);
 

@@ -9,8 +9,12 @@ export class OrdersController {
     const { laundryId } = req.params;
     const operatorId: string = req.user.userId;
     const dto: OrdersDto = req.body;
-    await this.ordersService.createOrder(laundryId, operatorId, dto);
-    return res.status(201).json({ message: 'Order created successfully' });
+    
+ 
+
+    const result = await this.ordersService.createOrder(laundryId, operatorId, dto); 
+
+    return res.status(201).json(result);
   }
  
   updateOrder = async (req: Request, res: Response) => {

@@ -48,6 +48,13 @@ export class LaundryController {
     return response.status(200).json(result);
   }
 
+  async findByOperator(request: Request, response: Response) {
+    const operatorId = request.user.userId;
+
+    const result = await this.laundryService.findByOperator(operatorId);
+    return response.status(200).json(result);
+  }
+
   async deleteById(request: Request, response: Response) {
     const laundryId = request.params.laundryId;
 

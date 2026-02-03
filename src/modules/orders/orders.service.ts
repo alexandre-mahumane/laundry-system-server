@@ -4,7 +4,6 @@ import { LaundryService } from '../laundry/laundry.service';
 import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
 import { ClientService } from '../client/client.service';
 import { LaundryServiceService } from '../services/laundry-service.service';
-import cron from 'node-cron';
 import { SmsService } from '../sms/sms.service';
 
 export class OrdersService {
@@ -21,48 +20,40 @@ export class OrdersService {
       dto.client.phone,
     );
 
-    let value: number = 0;
+    const servicesData = await Promise.all(
+      dto.order.serviceTypeId.map(id => this.services.findById(id))
+    );
+    
+    const value = servicesData.reduce((acc, service) => acc + (service?.price || 0), 0);
 
-    for (const item of dto.order.serviceTypeId) {
-      const service = await this.services.findById(item);
-      value += service.price;
-    }
+    let clientId: string;
 
-    if (client?.length != 0) {
-      const orderSaved = await this.ordersRepository.create(
+    if (client && client.length > 0) {
+      clientId = client[0].id;
+    } else {
+      const saveClient = await this.clientService.create(
         laundryId,
         userId,
-        client[0].id,
-        dto,
-        value,
+        dto.client,
       );
-
-      dto.order.serviceTypeId.map(async (id) => {
-        await this.ordersRepository.saveOrderService(orderSaved.id, id);
-      });
-
-      return orderSaved;
+      clientId = saveClient.id;
     }
-
-    const saveClient = await this.clientService.create(
-      laundryId,
-      userId,
-      dto.client,
-    );
 
     const orderSaved = await this.ordersRepository.create(
       laundryId,
       userId,
-      saveClient.id,
+      clientId,
       dto,
       value,
     );
 
-    dto.order.serviceTypeId.map(async (id) => {
-      await this.ordersRepository.saveOrderService(orderSaved.id, id);
-    });
+    await Promise.all(
+      dto.order.serviceTypeId.map(id => 
+        this.ordersRepository.saveOrderService(orderSaved.id, id)
+      )
+    );
 
-    return orderSaved;
+    return this.ordersRepository.findByIdWithRelations(orderSaved.id);
   }
 
   async updateOrder(orderId: string, dto: OrderUpdateDto) {
@@ -81,9 +72,11 @@ export class OrdersService {
         (item, index) => item.orderId !== servicesIdsComing[index],
       )
     ) {
-      dto.serviceTypeId.map(async (id) => {
-        await this.ordersRepository.saveOrderService(orderId, id);
-      });
+      await Promise.all(
+        dto.serviceTypeId.map((id) =>
+          this.ordersRepository.saveOrderService(orderId, id),
+        ),
+      );
     }
     const result = await this.ordersRepository.update(orderId, dto);
 
