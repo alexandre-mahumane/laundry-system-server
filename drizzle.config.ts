@@ -5,6 +5,6 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema/*.ts',
   dbCredentials: {
-    url: 'postgresql://user:krawkpp1@localhost:5432/laundry',
+    url: `${process.env.DATABASE_URL}`,
   },
 });
