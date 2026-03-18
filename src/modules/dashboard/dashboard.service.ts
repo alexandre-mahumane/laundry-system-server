@@ -31,13 +31,14 @@ export class DashboardService {
   async getAlerts(userId: string): Promise<Alert[]> {
     const user = await this.userService.findUserById(userId);
     const laundries = await this.laundryService.findByAdmin(userId);
-    
+
     const alerts: Alert[] = [];
-    
+
     for (const laundry of laundries) {
-      // Check for low activity (last 3 days)
-      const recentOrders = await this.ordersService.getOrdersByLaundryLast3Days(laundry.id);
-      
+      const recentOrders = await this.ordersService.getOrdersByLaundryLast3Days(
+        laundry.id,
+      );
+
       if (recentOrders.length < 5) {
         alerts.push({
           id: `Baixa Atividade-${laundry.id}`,
@@ -46,13 +47,14 @@ export class DashboardService {
           laundryName: laundry.name,
           title: laundry.name,
           message: `Baixa atividade: Apenas ${recentOrders.length} pedidos nos últimos 3 dias. Verifique se há problemas operacionais ou considere ações de marketing.`,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
         });
       }
 
-      // Check for pending orders
-      const pendingOrders = await this.ordersService.getPendingOrdersByLaundry(laundry.id);
-      
+      const pendingOrders = await this.ordersService.getPendingOrdersByLaundry(
+        laundry.id,
+      );
+
       if (pendingOrders.length > 10) {
         alerts.push({
           id: `Pedidos pendentes-${laundry.id}`,
@@ -61,12 +63,11 @@ export class DashboardService {
           laundryName: laundry.name,
           title: laundry.name,
           message: `Acúmulo de processamento: Existem ${pendingOrders.length} pedidos em estado de processamento. Aumente a capacidade ou verifique gargalos.`,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
         });
       }
     }
 
-    // Sort by type priority: error > warning > info
     const priorityOrder = { error: 0, warning: 1, info: 2 };
     return alerts.sort((a, b) => priorityOrder[a.type] - priorityOrder[b.type]);
   }
@@ -75,7 +76,7 @@ export class DashboardService {
     const user = await this.userService.findUserById(userId);
     const isMultiAdmin = user.adminType === 'multi';
     const isSingleAdmin = user.adminType === 'single';
-    
+
     const actions: QuickAction[] = [];
 
     if (isMultiAdmin) {
@@ -86,7 +87,7 @@ export class DashboardService {
           description: 'Adicionar nova unidade',
           icon: 'Store',
           available: true,
-          route: '/multi-admin/laundries'
+          route: '/multi-admin/laundries',
         },
         {
           id: 'add-operator',
@@ -94,7 +95,7 @@ export class DashboardService {
           description: 'Contratar novo operador',
           icon: 'Users',
           available: true,
-          route: '/multi-admin/operators'
+          route: '/multi-admin/operators',
         },
         {
           id: 'manage-services',
@@ -102,7 +103,7 @@ export class DashboardService {
           description: 'Atualizar preços e serviços',
           icon: 'Package',
           available: true,
-          route: '/multi-admin/services'
+          route: '/multi-admin/services',
         },
         {
           id: 'view-reports',
@@ -110,8 +111,8 @@ export class DashboardService {
           description: 'Estatísticas detalhadas',
           icon: 'TrendingUp',
           available: true,
-          route: '/multi-admin/reports'
-        }
+          route: '/multi-admin/reports',
+        },
       );
     }
 
@@ -123,7 +124,7 @@ export class DashboardService {
           description: 'Contratar novo operador',
           icon: 'Users',
           available: true,
-          route: '/admin/operadores'
+          route: '/admin/operadores',
         },
         {
           id: 'view-orders',
@@ -131,7 +132,7 @@ export class DashboardService {
           description: 'Gerir pedidos ativos',
           icon: 'Package',
           available: true,
-          route: '/admin/pedidos'
+          route: '/admin/pedidos',
         },
         {
           id: 'view-reports',
@@ -139,7 +140,7 @@ export class DashboardService {
           description: 'Esta estatísticas',
           icon: 'TrendingUp',
           available: true,
-          route: '/admin/relatorios'
+          route: '/admin/relatorios',
         },
         {
           id: 'settings',
@@ -147,8 +148,8 @@ export class DashboardService {
           description: 'Ajustar preferências',
           icon: 'Settings',
           available: true,
-          route: '/admin/configuracoes'
-        }
+          route: '/admin/configuracoes',
+        },
       );
     }
 

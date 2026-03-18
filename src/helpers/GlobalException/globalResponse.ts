@@ -3,11 +3,11 @@ export class AppError extends Error {
   error?: string;
 
   constructor(statusCode: number, message: string, error?: string) {
-    super(message); // define o message interno
+    super(message);
     this.statusCode = statusCode;
     this.error = error;
 
-    Object.setPrototypeOf(this, new.target.prototype); // Corrige herança
-    Error.captureStackTrace(this, this.constructor); // Preserva stack trace
+    Object.setPrototypeOf(this, new.target.prototype);
+    Error.captureStackTrace(this, this.constructor);
   }
 }
