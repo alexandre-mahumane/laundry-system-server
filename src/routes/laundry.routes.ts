@@ -45,8 +45,6 @@ laundryRoutes.put(
 
 laundryRoutes.get(
   '/:laundryId',
-  authenticate,
-  authorize(['staff']),
   asyncHandler((request: Request, response: Response) => {
     return laundryController.findById(request, response);
   }),

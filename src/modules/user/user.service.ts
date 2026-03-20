@@ -15,10 +15,13 @@ export class UserService {
   private laundryService = new LaundryService();
 
   @Transactional()
-  async register(dto: CreateUserWithLaundryDTO) {
+  async register(dto: CreateUserWithLaundryDTO, tx?: any) {
+    try {
+      
+ 
     const { user, laundry }: any = dto;
-    const verifyPhone = await this.usersRepository.getByPhone(user.phone);
-    const verifyEmail = await this.usersRepository.getUserByEmail(user.email);
+    const verifyPhone = await this.usersRepository.getByPhone(user.phone, tx);
+    const verifyEmail = await this.usersRepository.getUserByEmail(user.email, tx);
 
     if (verifyPhone != null)
       throw new ConflictException(
@@ -37,7 +40,7 @@ export class UserService {
       throw new BadRequestException('O tipo de admin deve ser multi ou single');
     }
 
-    const saveUser = await this.usersRepository.create(user);
+    const saveUser = await this.usersRepository.create(user, tx);
 
     if (saveUser == null) {
       throw new BadRequestException('Erro ao criar o usuário.');
@@ -50,12 +53,20 @@ export class UserService {
     }
 
     if (laundry.length == 1 && saveUser.adminType == 'single') {
-      await this.laundryService.create(laundry[0], saveUser.id);
+      await this.laundryService.create(laundry[0], saveUser.id, tx);
     }
     if (laundry.length >= 1 && saveUser.adminType == 'multi') {
-      laundry.map(async (i: LaundryDTO) => {
-        await this.laundryService.create(i, saveUser.id);
-      });
+      // Usando for...of para garantir que todas sejam processadas e a função espere por todas
+      for (const item of laundry) {
+        await this.laundryService.create(item, saveUser.id, tx);
+      }
+    }
+    } catch (error) {
+      console.log('Erro no registro:', error);
+      if (error instanceof ConflictException || error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException('Erro ao criar o usuário e lavandaria.');
     }
   }
 

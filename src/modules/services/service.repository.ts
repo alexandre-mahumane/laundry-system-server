@@ -34,8 +34,7 @@ export class LaundryServiceRepository {
           name ? ilike(laundryService.name, `${name}`) : undefined,
         ),
       )
-      .limit(limit)
-      .offset(offset);
+   
   }
 
   async findByName(name: string, laundryId: string): Promise<Service | null> {

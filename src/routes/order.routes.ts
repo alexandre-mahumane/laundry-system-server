@@ -41,8 +41,6 @@ orderRouter.put(
 );
 orderRouter.get(
   '/:orderId',
-  authenticate,
-  authorize(['admin', 'operator']),
   asyncHandler((request, response) => {
     return ordersController.getOrderById(request, response);
   }),

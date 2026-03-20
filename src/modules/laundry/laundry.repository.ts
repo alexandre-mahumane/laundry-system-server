@@ -8,130 +8,192 @@ import { tokenService } from '../auth/token.service';
 type LaundriesModel = InferSelectModel<typeof laundries>;
 
 export class LaundryRepository {
-  async findByOperator(operatorId: string): Promise<LaundriesModel | null> {
-    const result = await db
-      .select({
-        laundry: laundries,
-      })
-      .from(operatorsLaundries)
-      .innerJoin(laundries, eq(laundries.id, operatorsLaundries.laundryId))
-      .where(eq(operatorsLaundries.operatorId, operatorId));
+  async findByOperator(operatorId: string) {
+    try {
+      const result = await db
+        .select({
+          laundry: laundries,
+        })
+        .from(operatorsLaundries)
+        .innerJoin(laundries, eq(laundries.id, operatorsLaundries.laundryId))
+        .where(eq(operatorsLaundries.operatorId, operatorId));
 
-    return result[0]?.laundry || null;
+      return result[0]?.laundry || null;
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
-  async create(adminId: string, dto: LaundryDTO) {
-    return await db.insert(laundries).values({ ...dto, adminId });
+  async create(adminId: string, dto: LaundryDTO, tx?: any) {
+    try {
+      const dbClient = tx || db;
+      return await dbClient.insert(laundries).values({ ...dto, adminId });
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
   }
 
   async update(id: string, dto: LaundryDTO) {
-    return await db.update(laundries).set(dto).where(eq(laundries.id, id));
+    try {
+      return await db.update(laundries).set(dto).where(eq(laundries.id, id));
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
   }
 
   async findAll(
     page: number = 1,
     limit: number = 10,
     laundryName?: string,
-  ): Promise<LaundriesModel[]> {
-    const offset = (page - 1) * limit;
+  ) {
+    try {
+      const offset = (page - 1) * limit;
 
-    if (laundryName) {
-      return await db
-        .select()
-        .from(laundries)
-        .where(
-          and(
-            ilike(laundries.name, `%${laundryName}%`),
-            eq(laundries.isDeleted, false),
-          ),
-        )
-        .limit(limit)
-        .offset(offset);
+      if (laundryName) {
+        return await db
+          .select()
+          .from(laundries)
+          .where(
+            and(
+              ilike(laundries.name, `%${laundryName}%`),
+              eq(laundries.isDeleted, false),
+            ),
+          )
+          .limit(limit)
+          .offset(offset);
+      }
+      return await db.select().from(laundries).limit(limit).offset(offset);
+    } catch (error) {
+      console.log(error);
+      
     }
-    return await db.select().from(laundries).limit(limit).offset(offset);
   }
 
   async findByName(
     laundryName: string,
     adminId: string,
-  ): Promise<LaundriesModel | null> {
-    const result = await db
-      .select()
-      .from(laundries)
-      .where(
-        and(eq(laundries.name, laundryName), eq(laundries.adminId, adminId)),
-      );
+    tx?: any
+  ) {
+    try {
+      const dbClient = tx || db;
+      const result = await dbClient
+        .select()
+        .from(laundries)
+        .where(
+          and(eq(laundries.name, laundryName), eq(laundries.adminId, adminId)),
+        );
 
-    return result[0] || null;
+      return result[0] || null;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
   }
 
   async findByEmail(
     laundryEmail: string,
     adminId: string,
-  ): Promise<LaundriesModel | null> {
-    const result = await db
-      .select()
-      .from(laundries)
-      .where(
-        and(eq(laundries.email, laundryEmail), eq(laundries.adminId, adminId)),
-      );
+    tx?: any
+  ) {
+    try {
+      const dbClient = tx || db;
+      const result = await dbClient
+        .select()
+        .from(laundries)
+        .where(
+          and(eq(laundries.email, laundryEmail), eq(laundries.adminId, adminId)),
+        );
 
-    return result[0] || null;
+      return result[0] || null;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
   }
 
   async findByPhone(
     laundryPhone: string,
     adminId: string,
-  ): Promise<LaundriesModel | null> {
-    const result = await db
-      .select()
-      .from(laundries)
-      .where(
-        and(eq(laundries.phone, laundryPhone), ne(laundries.adminId, adminId)),
-      );
+    tx?: any
+  ) {
+    try {
+      const dbClient = tx || db;
+      const result = await dbClient
+        .select()
+        .from(laundries)
+        .where(
+          and(eq(laundries.phone, laundryPhone), ne(laundries.adminId, adminId)),
+        );
 
-    return result[0] || null;
+      return result[0] || null;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
   }
   async findByAdmin(
     adminId: string,
     page: number = 1,
     limit: number = 10,
-  ): Promise<LaundriesModel[]> {
-    const offset = (page - 1) * limit;
+  ) {
+    try {
+      const offset = (page - 1) * limit;
 
-    const result = await db
-      .select()
-      .from(laundries)
-      .where(eq(laundries.adminId, adminId))
-      .limit(limit)
-      .offset(offset);
-    return result;
+      const result = await db
+        .select()
+        .from(laundries)
+        .where(eq(laundries.adminId, adminId))
+        .limit(limit)
+        .offset(offset);
+      return result;
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 
-  async findById(laundriesId: string): Promise<LaundriesModel | null> {
-    const result = await db
-      .select()
-      .from(laundries)
-      .where(eq(laundries.id, laundriesId));
+  async findById(laundriesId: string) {
+    try {
+      const result = await db
+        .select()
+        .from(laundries)
+        .where(eq(laundries.id, laundriesId));
 
-    return result[0] || null;
+      return result[0] || null;
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 
   async deleteById(laundriesId: string) {
-    await db
-      .update(laundries)
-      .set({ isDeleted: true })
-      .where(eq(laundries.id, laundriesId));
+    try {
+      await db
+        .update(laundries)
+        .set({ isDeleted: true })
+        .where(eq(laundries.id, laundriesId));
 
-    return;
+      return;
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 
   async deleteAllByAdmin(adminId: string) {
-    await db
-      .update(laundries)
-      .set({ isDeleted: true })
-      .where(eq(laundries.adminId, adminId));
+    try {
+      await db
+        .update(laundries)
+        .set({ isDeleted: true })
+        .where(eq(laundries.adminId, adminId));
 
-    return;
+      return;
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 
   async saveDataToGenerateServiceReports(
@@ -145,20 +207,25 @@ export class LaundryRepository {
     totalNotPaid: number,
     totalPaid: number,
   ) {
-    return await db
-      .insert(topServices)
-      .values({
-        name,
-        laundryId,
-        date,
-        price,
-        serviceId,
-        totalGain,
-        totalServices,
-        totalPaid,
-        totalNotPaid,
-      })
-      .returning();
+    try {
+      return await db
+        .insert(topServices)
+        .values({
+          name,
+          laundryId,
+          date,
+          price,
+          serviceId,
+          totalGain,
+          totalServices,
+          totalPaid,
+          totalNotPaid,
+        })
+        .returning();
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 
   async saveLaundryReport(
@@ -167,9 +234,14 @@ export class LaundryRepository {
     totalServices: number,
     date: string,
   ) {
-    return await db
-      .insert(monthReport)
-      .values({ laundryId, totalGain, totalServices, date })
-      .returning();
+    try {
+      return await db
+        .insert(monthReport)
+        .values({ laundryId, totalGain, totalServices, date })
+        .returning();
+    } catch (error) {
+      console.log(error);
+      
+    }
   }
 }

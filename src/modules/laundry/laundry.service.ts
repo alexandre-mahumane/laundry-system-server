@@ -1,25 +1,32 @@
 import { ConflictException } from '../../helpers/GlobalException/api.error';
+import { BadRequestException } from '../../helpers/GlobalException/badrequest.exception';
 import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
 import { LaundryDTO } from '../../types/laundry.dto';
 import { LaundryRepository } from './laundry.repository';
 export class LaundryService {
   private laundryRepository = new LaundryRepository();
 
-  async create(dto: LaundryDTO, adminId: string) {
+  async create(dto: LaundryDTO, adminId: string, tx?: any) {
+    try {
+      
+   
     const verifyLaundryName = await this.laundryRepository.findByName(
       dto.name,
       adminId,
+      tx
     );
 
     const verifyLaundryPhone = await this.laundryRepository.findByPhone(
       dto.phone,
       adminId,
+      tx
     );
 
     if (dto.email) {
       const verifyLaundryEmail = await this.laundryRepository.findByEmail(
         dto.email,
         adminId,
+        tx
       );
 
       if (verifyLaundryEmail !== null) {
@@ -27,6 +34,7 @@ export class LaundryService {
           'O email ja existe numa das suas lavandarias',
         );
       }
+       
     }
 
     if (verifyLaundryName !== null) {
@@ -37,7 +45,11 @@ export class LaundryService {
       throw new ConflictException('O número de telefone indisponivel');
     }
 
-    return await this.laundryRepository.create(adminId, dto);
+    return await this.laundryRepository.create(adminId, dto, tx);
+     } catch (error) {
+      console.log(error)
+      throw new BadRequestException('Erro ao criar a lavandaria.');
+    }
   }
 
   async update(dto: LaundryDTO, laundryId: string) {
@@ -59,6 +71,7 @@ export class LaundryService {
   }
 
   async findByAdmin(adminId: string) {
+    console.log(adminId)
     const laundry = await this.laundryRepository.findByAdmin(adminId);
 
     if (laundry == null)
