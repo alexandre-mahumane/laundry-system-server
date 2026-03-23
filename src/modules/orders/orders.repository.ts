@@ -22,7 +22,7 @@ export class OrdersRepository {
       .from(orders)
       .where(eq(orders.laundryId, laundryId));
 
-    const orderNumber = `PED ${Number(totalOrders[0].total) + 1000}`;
+    const orderNumber = `PED-${Number(totalOrders[0].total) + 1000}`;
     const result = await db
       .insert(orders)
       .values({

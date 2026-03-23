@@ -5,6 +5,7 @@ import { NotFoundException } from '../../helpers/GlobalException/notfound.except
 import { ClientService } from '../client/client.service';
 import { LaundryServiceService } from '../services/laundry-service.service';
 import { SmsService } from '../sms/sms.service';
+import { smsService } from '../../helpers/sms.service';
 
 export class OrdersService {
   private ordersRepository = new OrdersRepository();
@@ -83,11 +84,11 @@ export class OrdersService {
        try {
          const client = await this.clientService.findById(existingOrder.clientId);
          if (client) {
-             await this.smsService.sendOrderReadySms(
-                 existingOrder.laundryId, 
-                 client.phone, 
-                 existingOrder.orderNumber
-             );
+
+          
+            const firstName = client.name.split(' ')[0];
+
+await smsService(client.phone, `Olá, ${firstName}! Seu pedido #${existingOrder.orderNumber} está pronto.Lanvandaria Kubassile.`);
          }
        } catch (error) {
          console.error('Failed to send SMS:', error);
