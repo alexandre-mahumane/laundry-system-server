@@ -4,7 +4,12 @@ import { clientZod } from './client.dto';
 
 const orderData = z.object({
   description: z.string().optional(),
-  serviceTypeId: z.array(z.string()),
+  service: z.array(z.object({
+    id: z.string(),
+    quantity: z.number(),
+    price: z.number(),
+    description: z.string().optional(),
+  })),
   paymentStatus: paymentStatusEnumZod,
   status: orderStatusEnumZod,
 });

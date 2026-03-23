@@ -12,6 +12,9 @@ export class OrdersService {
   private clientService = new ClientService();
   private services = new LaundryServiceService();
   private smsService = new SmsService();
+
+
+
   async createOrder(laundryId: string, userId: string, dto: OrdersDto) {
     await this.laundryService.findById(laundryId);
 
@@ -20,11 +23,7 @@ export class OrdersService {
       dto.client.phone,
     );
 
-    const servicesData = await Promise.all(
-      dto.order.serviceTypeId.map(id => this.services.findById(id))
-    );
-    
-    const value = servicesData.reduce((acc, service) => acc + (service?.price || 0), 0);
+    const value = dto.order.service.reduce((acc, service) => acc + (Number(service.price)), 0);
 
     let clientId: string;
 
@@ -48,8 +47,8 @@ export class OrdersService {
     );
 
     await Promise.all(
-      dto.order.serviceTypeId.map(id => 
-        this.ordersRepository.saveOrderService(orderSaved.id, id)
+      dto.order.service.map(service => 
+        this.ordersRepository.saveOrderService(orderSaved.id, service.id, service.quantity, service.price, service.description)
       )
     );
 
@@ -62,22 +61,22 @@ export class OrdersService {
       throw new NotFoundException('Pedido não encontrado');
     }
 
-    const verifyServices = await this.ordersRepository.getOrderService(orderId);
+    // const verifyServices = await this.ordersRepository.getOrderService(orderId);
 
-    const servicesIdsComing = dto.serviceTypeId.sort();
-    const servicesIdsExisting = verifyServices.sort();
+    // const servicesIdsComing = dto.serviceTypeId.sort();
+    // const servicesIdsExisting = verifyServices.sort();
 
-    if (
-      servicesIdsExisting.some(
-        (item, index) => item.orderId !== servicesIdsComing[index],
-      )
-    ) {
-      await Promise.all(
-        dto.serviceTypeId.map((id) =>
-          this.ordersRepository.saveOrderService(orderId, id),
-        ),
-      );
-    }
+    // if (
+    //   servicesIdsExisting.some(
+    //     (item, index) => item.orderId !== servicesIdsComing[index],
+    //   )
+    // ) {
+    //   await Promise.all(
+    //     dto.serviceTypeId.map((id) =>
+    //       this.ordersRepository.saveOrderService(orderId, id),
+    //     ),
+    //   );
+    // }
     const result = await this.ordersRepository.update(orderId, dto);
 
     if (dto.status === 'ready' && existingOrder.status !== 'ready') {

@@ -1,0 +1,1 @@
+ALTER TABLE "order_service" ADD COLUMN "description" text;

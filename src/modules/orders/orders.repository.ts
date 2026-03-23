@@ -48,9 +48,9 @@ export class OrdersRepository {
       .insert(ordersDailyHistoric)
       .values({ laundryId, totalGain, totalServices, date });
   }
-  async saveOrderService(orderId: string, serviceId: string) {
+  async saveOrderService(orderId: string, serviceId: string, quantity: number, price: number, description?: string) {
   
-    return await db.insert(orderService).values({ orderId, serviceId });
+    return await db.insert(orderService).values({ orderId, serviceId, quantity, price, description });
   }
 
   async getOrderService(orderId: string) {
@@ -60,7 +60,7 @@ export class OrdersRepository {
       .where(eq(orderService.orderId, orderId));
   }
   async update(orderId: string, dto: OrderUpdateDto) {
-    await db.update(orders).set(dto).where(eq(orders.id, orderId));
+    await db.update(orders).set({status: dto.status, paymentStatus: dto.paymentStatus}).where(eq(orders.id, orderId));
   }
 
   async findById(orderId: string): Promise<Order | null> {
@@ -92,8 +92,9 @@ export class OrdersRepository {
           json_agg(DISTINCT jsonb_build_object(
             'id', s.id,
             'name', s.name,
-            'price', s.price,
-            'description', s.description
+            'price', os.price,
+            'quantity', os.quantity,
+            'description', os.description
           )) FILTER (WHERE s.id IS NOT NULL),
           '[]'
         ) AS services
@@ -143,7 +144,7 @@ export class OrdersRepository {
      'id', s.id,
           'name', s.name,
           'price', s.price,
-          'description', s.description
+          'description', os.description
 
     )
   ) AS services
@@ -219,8 +220,9 @@ export class OrdersRepository {
         json_agg(DISTINCT jsonb_build_object(
           'id', s.id,
           'name', s.name,
-          'price', s.price,
-          'description', s.description
+          'price', os.price,
+          'quantity', os.quantity,
+          'description', os.description
         )) AS services
       FROM orders o
       LEFT JOIN clients c ON c.id = o.client_id

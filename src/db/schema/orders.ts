@@ -51,6 +51,15 @@ export const orderService = pgTable('order_service', {
   serviceId: uuid('service_id')
     .references(() => laundryService.id)
     .notNull(),
+  quantity: numeric('quantity', {
+    mode: 'number',
+  }).notNull(),
+  price: numeric('price', {
+    mode: 'number',
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+  description: text('description'),
   createdAt: timestamp('created_at', { mode: 'string' }).defaultNow(),
 });
 

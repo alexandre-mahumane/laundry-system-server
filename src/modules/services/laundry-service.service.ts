@@ -1,3 +1,4 @@
+import { InternalException } from '../../helpers/GlobalException/internalServer.exception';
 import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
 import { LaundryServiceDTO } from '../../types/laundry.dto';
 import { LaundryServiceRepository } from './service.repository';
@@ -32,6 +33,9 @@ export class LaundryServiceService {
   }
 
   async findById(serviceId: string) {
+    try {
+      
+  
     const result = await this.laundryRepository.findById(serviceId);
 
     if (result == null) {
@@ -39,6 +43,10 @@ export class LaundryServiceService {
     }
 
     return result;
+      } catch (error) {
+        console.log(error)
+        throw new InternalException('Erro ao buscar serviço');
+    }
   }
 
   async findAllByLaundry(
