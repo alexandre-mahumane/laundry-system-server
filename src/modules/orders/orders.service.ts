@@ -6,6 +6,7 @@ import { ClientService } from '../client/client.service';
 import { LaundryServiceService } from '../services/laundry-service.service';
 import { SmsService } from '../sms/sms.service';
 import { smsService } from '../../helpers/sms.service';
+import { sendEmail } from '../../helpers/email';
 
 export class OrdersService {
   private ordersRepository = new OrdersRepository();
@@ -53,6 +54,23 @@ export class OrdersService {
       )
     );
 
+    try {
+      const client = await this.clientService.findById(clientId);
+      const servicesNames = dto.order.service.map(s => s.description || 'Serviço').join(', ');
+      await sendEmail(
+        client.name,
+        client.phone,
+        servicesNames,
+        dto.order.description || 'Sem descrição',
+        value,
+        'Novo Pedido',
+        dto.order.paymentStatus === 'paid' ? 'Pago' : 'Não Pago',
+        'Não especificado'
+      );
+    } catch (error) {
+      console.error('Failed to send email on order creation:', error);
+    }
+
     return this.ordersRepository.findByIdWithRelations(orderSaved.id);
   }
 
@@ -84,15 +102,33 @@ export class OrdersService {
        try {
          const client = await this.clientService.findById(existingOrder.clientId);
          if (client) {
-
-          
             const firstName = client.name.split(' ')[0];
-
-await smsService(client.phone, `Olá, ${firstName}! Seu pedido #${existingOrder.orderNumber} está pronto.Lanvandaria Kubassile.`);
+            await smsService(client.phone, `Olá, ${firstName}! Seu pedido #${existingOrder.orderNumber} está pronto.Lanvandaria Kubassile.`);
          }
        } catch (error) {
-         console.error('Failed to send SMS:', error);
+         console.error('Failed to send ready SMS:', error);
        }
+    }
+
+    if (dto.status === 'delivered' && existingOrder.status !== 'delivered') {
+      try {
+        const client = await this.clientService.findById(existingOrder.clientId);
+        if (client) {
+      
+          await sendEmail(
+            client.name,
+            client.phone,
+            'Serviço de Lavandaria',
+            existingOrder.description || 'Sem descrição',
+            existingOrder.value,
+            'Entregue',
+            existingOrder.paymentStatus === 'paid' ? 'Pago' : 'Não Pago',
+            'Não especificado'
+          );
+        }
+      } catch (error) {
+        console.error('Failed to send delivery email:', error);
+      }
     }
     
     return result;

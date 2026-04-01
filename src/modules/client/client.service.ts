@@ -2,16 +2,17 @@ import { ClientDto } from '../../types/client.dto';
 import { ClientRepository } from './client.repository';
 import { ConflictException } from '../../helpers/GlobalException/api.error';
 import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
+import { sendEmail } from '../../helpers/email';
 
 export class ClientService {
   private clientRepository = new ClientRepository();
 
   async create(laundryId: string, operatorId: string, dto: ClientDto) {
-    const checkPhone = this.clientRepository.findByPhone(laundryId, dto.phone);
+    const checkPhone = await this.clientRepository.findByPhone(laundryId, dto.phone);
 
-    if (checkPhone == null) {
+    if (checkPhone && checkPhone.length > 0) {
       throw new ConflictException(
-        'Ja existe um cliente com esse número de telefone',
+        'Já existe um cliente com esse número de telefone',
       );
     }
 
@@ -66,10 +67,10 @@ export class ClientService {
   }
 
   async findById(clientId: string) {
-    const checkId = this.clientRepository.findById(clientId);
-    if (checkId == null) {
-      throw new NotFoundException('Usuario não encontrado');
+    const client = await this.clientRepository.findById(clientId);
+    if (!client) {
+      throw new NotFoundException('Usuário não encontrado');
     }
-    return await this.clientRepository.findById(clientId);
+    return client;
   }
 }
