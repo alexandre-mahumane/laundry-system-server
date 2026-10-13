@@ -10,9 +10,18 @@ import { BadRequestError, UnauthorizedError } from '../../helpers/errors';
 import { parse } from '../../helpers/validation';
 import { LaundryService } from '../laundry/laundry.service';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { PasswordResetService } from './password-reset.service';
 
 const laundryService = new LaundryService();
 const subscriptionService = new SubscriptionService();
+const passwordResets = new PasswordResetService();
+
+const forgotSchema = z.object({ identifier: z.string().trim().min(3, 'Indique o email ou telefone.') });
+const resetSchema = z.object({
+  identifier: z.string().trim().min(3),
+  code: z.string().trim().regex(/^\d{6}$/, 'O código tem 6 dígitos.'),
+  newPassword: z.string().min(6, 'A nova palavra-passe deve ter pelo menos 6 caracteres.'),
+});
 
 const loginSchema = z.object({
   email: z.email('Email inválido.').transform((v) => v.toLowerCase().trim()),
@@ -78,8 +87,25 @@ router.put('/password', authenticate, async (req: Request, res: Response) => {
   if (!(await bcrypt.compare(currentPassword, user.password))) {
     throw new BadRequestError('A palavra-passe atual está incorreta.');
   }
-  await db.update(users).set({ password: await bcrypt.hash(newPassword, 10) }).where(eq(users.id, user.id));
-  res.json({ message: 'Palavra-passe alterada.' });
+  await db
+    .update(users)
+    .set({ password: await bcrypt.hash(newPassword, 10), passwordChangedAt: new Date() })
+    .where(eq(users.id, user.id));
+  // As outras sessões terminam; esta recebe um token novo
+  res.json({ message: 'Palavra-passe alterada.', token: signToken(user.id, user.role) });
+});
+
+const resetLimiter = rateLimit({ windowMs: 15 * 60_000, max: 10 });
+
+router.post('/forgot-password', resetLimiter, async (req: Request, res: Response) => {
+  const { identifier } = parse(forgotSchema, req.body);
+  res.json(await passwordResets.request(identifier));
+});
+
+router.post('/reset-password', resetLimiter, async (req: Request, res: Response) => {
+  const { identifier, code, newPassword } = parse(resetSchema, req.body);
+  await passwordResets.reset(identifier, code, newPassword);
+  res.json({ message: 'Palavra-passe redefinida. Já pode entrar com a nova palavra-passe.' });
 });
 
 export default router;

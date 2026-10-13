@@ -9,6 +9,7 @@ export const clients = pgTable(
     // Guardado normalizado: só dígitos, sem o indicativo 258 (ex: 841234567)
     phone: varchar('phone', { length: 15 }).notNull(),
     email: varchar('email', { length: 155 }),
+    nuit: varchar('nuit', { length: 20 }),
     laundryId: uuid('laundry_id')
       .notNull()
       .references(() => laundries.id),

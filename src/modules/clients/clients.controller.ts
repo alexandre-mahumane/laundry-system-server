@@ -13,6 +13,7 @@ const clientSchema = z.object({
   name: z.string().trim().min(2, 'Indique o nome do cliente.').max(100),
   phone: phoneSchema,
   email: z.email('Email inválido.').optional().nullable().or(z.literal('').transform(() => null)),
+  nuit: z.string().trim().regex(/^\d{9}$/, 'O NUIT tem 9 dígitos.').optional().nullable().or(z.literal('').transform(() => null)),
 });
 
 const listSchema = paginationSchema.extend({ search: z.string().trim().max(50).optional() });
@@ -23,6 +24,7 @@ const clientWithStats = {
   name: clients.name,
   phone: clients.phone,
   email: clients.email,
+  nuit: clients.nuit,
   laundryId: clients.laundryId,
   createdAt: clients.createdAt,
   totalOrders: sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} <> 'cancelled')::int`,

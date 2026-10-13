@@ -37,7 +37,8 @@ export class NotificationService {
 
       const creditSource = laundry.hasSmSService ? await this.consumeSmsCredit(laundry.id, laundry.adminId) : null;
       if (creditSource) {
-        const balance = order.paymentStatus === 'paid' ? '' : ` Valor a pagar: ${formatMzn(order.value)}.`;
+        const due = order.value - order.paidAmount;
+        const balance = due > 0 ? ` Valor a pagar: ${formatMzn(due)}.` : '';
         const sent = await sendSms(
           client.phone,
           `Ola ${this.firstName(client.name)}! O seu pedido ${order.orderNumber} esta pronto para levantamento na ${laundry.name}.${balance} Tel: ${laundry.phone}`,
@@ -51,7 +52,7 @@ export class NotificationService {
           `Pedido ${order.orderNumber} pronto - ${laundry.name}`,
           `<p>Olá ${this.firstName(client.name)},</p>
            <p>O seu pedido <strong>${order.orderNumber}</strong> está pronto para levantamento.</p>
-           ${order.paymentStatus === 'paid' ? '' : `<p>Valor a pagar: <strong>${formatMzn(order.value)}</strong></p>`}
+           ${order.value - order.paidAmount > 0 ? `<p>Valor a pagar: <strong>${formatMzn(order.value - order.paidAmount)}</strong></p>` : ''}
            <p>${laundry.name} · ${laundry.location} · ${laundry.phone}</p>`,
         );
       }

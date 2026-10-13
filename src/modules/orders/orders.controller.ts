@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { parse, uuidSchema } from '../../helpers/validation';
-import { createOrderSchema, listOrdersSchema, trackOrderSchema, updateOrderSchema } from './orders.schemas';
+import { createOrderSchema, invoiceInputSchema, listOrdersSchema, paymentInputSchema, trackOrderSchema, updateOrderSchema } from './orders.schemas';
 import { OrdersService } from './orders.service';
 
 const service = new OrdersService();
@@ -16,6 +16,22 @@ export const ordersController = {
     const orderId = parse(uuidSchema, req.params.orderId);
     const input = parse(updateOrderSchema, req.body);
     res.json(await service.update(req.auth, orderId, input));
+  },
+
+  async addPayment(req: Request, res: Response) {
+    const orderId = parse(uuidSchema, req.params.orderId);
+    res.status(201).json(await service.addPayment(req.auth, orderId, parse(paymentInputSchema, req.body)));
+  },
+
+  async voidPayment(req: Request, res: Response) {
+    const orderId = parse(uuidSchema, req.params.orderId);
+    const paymentId = parse(uuidSchema, req.params.paymentId);
+    res.json(await service.voidPayment(req.auth, orderId, paymentId));
+  },
+
+  async issueInvoice(req: Request, res: Response) {
+    const orderId = parse(uuidSchema, req.params.orderId);
+    res.status(201).json(await service.issueInvoice(req.auth, orderId, parse(invoiceInputSchema, req.body ?? {})));
   },
 
   async get(req: Request, res: Response) {

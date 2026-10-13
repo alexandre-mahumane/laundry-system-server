@@ -10,6 +10,15 @@ export const laundrySchema = z.object({
   hasEmailService: z.boolean().optional(),
   hasSmSService: z.boolean().optional(),
   status: z.enum(['active', 'inactive']).optional(),
+  nuit: z
+    .string()
+    .trim()
+    .regex(/^\d{9}$/, 'O NUIT tem 9 dígitos.')
+    .nullable()
+    .optional()
+    .or(z.literal('').transform(() => null)),
+  // Taxa de IVA (%) incluída nos preços. 0 = isento.
+  vatRate: z.coerce.number().min(0).max(100).optional(),
 });
 
 export type LaundryInput = z.infer<typeof laundrySchema>;

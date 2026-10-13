@@ -26,6 +26,15 @@ const envSchema = z.object({
   SMS_PROVIDER_ID: z.string().optional(),
   SMS_SENDER: z.string().default(''),
 
+  // Dados do dono da plataforma (aparecem nos recibos de subscrição)
+  PLATFORM_NAME: z.string().default('Lavandaria SaaS'),
+  PLATFORM_NUIT: z.string().default(''),
+  PLATFORM_PHONE: z.string().default(''),
+  PLATFORM_EMAIL: z.string().default(''),
+  PLATFORM_ADDRESS: z.string().default('Maputo, Moçambique'),
+  // URL do frontend (links nos SMS/emails)
+  APP_URL: z.string().default('http://localhost:5173'),
+
   // Email (SMTP). Opcional.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().default(587),

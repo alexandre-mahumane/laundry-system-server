@@ -64,6 +64,14 @@ router.get('/summary', async (req: Request, res: Response) => {
       change: change(avg(s.billed, s.orders), avg(s.previous_billed, s.previous_orders)),
     },
     newClients: { current: s.new_clients, previous: s.previous_new_clients, change: change(s.new_clients, s.previous_new_clients) },
+    expenses: { current: s.expenses, previous: s.previous_expenses, change: change(s.expenses, s.previous_expenses) },
+    // Lucro de caixa: recebido - despesas
+    profit: {
+      current: Math.round((s.received - s.expenses) * 100) / 100,
+      previous: Math.round((s.previous_received - s.previous_expenses) * 100) / 100,
+      change: change(s.received - s.expenses, s.previous_received - s.previous_expenses),
+    },
+    overdue: s.overdue,
     activeClients: s.active_clients,
     delivered: s.delivered,
     cancelled: s.cancelled,
@@ -98,6 +106,16 @@ router.get('/laundries', async (req: Request, res: Response) => {
   res.json(rows.map((row: any) => ({ ...row, change: change(row.received, row.previous_received) })));
 });
 
+router.get('/payment-methods', async (req: Request, res: Response) => {
+  const { laundryIds, period } = await scope(req);
+  res.json(laundryIds.length ? await repository.paymentMethods(laundryIds, period) : []);
+});
+
+router.get('/expenses', async (req: Request, res: Response) => {
+  const { laundryIds, period } = await scope(req);
+  res.json(laundryIds.length ? await repository.expenseCategories(laundryIds, period) : []);
+});
+
 router.get('/weekdays', async (req: Request, res: Response) => {
   const { laundryIds, period } = await scope(req);
   res.json(laundryIds.length ? await repository.weekdays(laundryIds, period) : []);
@@ -113,6 +131,9 @@ router.get('/alerts', async (req: Request, res: Response) => {
 
   for (const h of health) {
     const base = { laundryId: h.id, laundryName: h.name };
+    if (h.overdue > 0) {
+      alerts.push({ ...base, type: 'warning', title: 'Prazo ultrapassado', message: `${h.overdue} pedido(s) já passaram a data prometida ao cliente e ainda não estão prontos.` });
+    }
     if (h.stuck_in_processing > 0) {
       alerts.push({ ...base, type: 'warning', title: 'Pedidos atrasados', message: `${h.stuck_in_processing} pedido(s) em processamento há mais de 3 dias.` });
     }

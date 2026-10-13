@@ -1,6 +1,6 @@
 import axios from 'axios';
 import nodemailer from 'nodemailer';
-import { env } from '../../config/env';
+import { env, isProduction } from '../../config/env';
 import { toInternational } from '../../helpers/phone';
 
 export const smsConfigured = Boolean(env.SMS_API_KEY && env.SMS_PROVIDER_ID);
@@ -10,8 +10,10 @@ export async function sendSms(phone: string, message: string): Promise<boolean> 
   const recipient = toInternational(phone);
 
   if (!smsConfigured) {
-    console.info(`[sms:simulado] para ${recipient}: ${message}`);
-    return true;
+    // Em produção não registamos o conteúdo (pode conter códigos de recuperação)
+    if (isProduction) console.warn(`[sms] fornecedor não configurado; SMS para ${recipient} não enviado`);
+    else console.info(`[sms:simulado] para ${recipient}: ${message}`);
+    return !isProduction;
   }
 
   try {

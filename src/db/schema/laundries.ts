@@ -30,6 +30,12 @@ export const laundries = pgTable('laundry', {
   status: laundryStatus('status').default('active').notNull(),
   // Contador usado para gerar números de pedido sequenciais (PED-1000, PED-1001, ...)
   orderSeq: integer('order_seq').default(999).notNull(),
+  // Faturação
+  nuit: varchar('nuit', { length: 20 }),
+  // Taxa de IVA em % (preços já incluem IVA). 0 = isento.
+  vatRate: numeric('vat_rate', { mode: 'number', precision: 5, scale: 2 }).default(16).notNull(),
+  invoiceSeq: integer('invoice_seq').default(0).notNull(),
+  invoiceYear: integer('invoice_year'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

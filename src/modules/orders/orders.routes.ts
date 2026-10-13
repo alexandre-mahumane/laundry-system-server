@@ -10,5 +10,8 @@ router.get('/laundry/:laundryId', ordersController.listByLaundry);
 router.post('/laundry/:laundryId', ordersController.create);
 router.get('/:orderId', ordersController.get);
 router.put('/:orderId', ordersController.update);
+router.post('/:orderId/payments', ordersController.addPayment);
+router.delete('/:orderId/payments/:paymentId', ordersController.voidPayment);
+router.post('/:orderId/invoice', ordersController.issueInvoice);
 
 export default router;

@@ -187,7 +187,7 @@ export class PlatformService {
     const { password, ...rest } = input;
     await db
       .update(users)
-      .set({ ...rest, ...(password && { password: await bcrypt.hash(password, 10) }) })
+      .set({ ...rest, ...(password && { password: await bcrypt.hash(password, 10), passwordChangedAt: new Date() }) })
       .where(eq(users.id, adminId));
     return this.getTenant(adminId);
   }
@@ -209,6 +209,7 @@ export class PlatformService {
     return db
       .select({
         id: subscriptionPayments.id,
+        receiptNumber: subscriptionPayments.receiptNumber,
         amount: subscriptionPayments.amount,
         months: subscriptionPayments.months,
         method: subscriptionPayments.method,

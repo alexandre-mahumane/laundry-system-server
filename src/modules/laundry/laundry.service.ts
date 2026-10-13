@@ -114,6 +114,8 @@ export class LaundryService {
       hasBilling: laundries.hasBilling,
       hasEmailService: laundries.hasEmailService,
       hasSmSService: laundries.hasSmSService,
+      nuit: laundries.nuit,
+      vatRate: laundries.vatRate,
       createdAt: laundries.createdAt,
     };
   }

@@ -144,6 +144,7 @@ export class SubscriptionService {
     return db
       .select({
         id: subscriptionPayments.id,
+        receiptNumber: subscriptionPayments.receiptNumber,
         amount: subscriptionPayments.amount,
         months: subscriptionPayments.months,
         method: subscriptionPayments.method,
@@ -159,6 +160,51 @@ export class SubscriptionService {
       .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptionPayments.planId))
       .where(eq(subscriptions.adminId, adminId))
       .orderBy(desc(subscriptionPayments.createdAt));
+  }
+
+  /** Dados do recibo de um pagamento de subscrição. `adminId` restringe ao próprio cliente. */
+  async getReceipt(paymentId: string, adminId?: string) {
+    const [row] = await db
+      .select({ payment: subscriptionPayments, plan: subscriptionPlans, subscription: subscriptions, client: users })
+      .from(subscriptionPayments)
+      .innerJoin(subscriptions, eq(subscriptions.id, subscriptionPayments.subscriptionId))
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptionPayments.planId))
+      .innerJoin(users, eq(users.id, subscriptions.adminId))
+      .where(eq(subscriptionPayments.id, paymentId));
+    if (!row || (adminId && row.subscription.adminId !== adminId)) throw new NotFoundError('Recibo não encontrado.');
+
+    const clientLaundries = await db
+      .select({ name: laundries.name, nuit: laundries.nuit })
+      .from(laundries)
+      .where(and(eq(laundries.adminId, row.client.id), eq(laundries.isDeleted, false)));
+
+    const { payment, plan, client } = row;
+    return {
+      receiptNumber: payment.receiptNumber,
+      issuedAt: payment.createdAt,
+      platform: {
+        name: env.PLATFORM_NAME,
+        nuit: env.PLATFORM_NUIT,
+        phone: env.PLATFORM_PHONE,
+        email: env.PLATFORM_EMAIL,
+        address: env.PLATFORM_ADDRESS,
+      },
+      client: {
+        name: client.username,
+        email: client.email,
+        phone: client.phone,
+        laundries: clientLaundries.map((l) => l.name),
+        nuit: clientLaundries.find((l) => l.nuit)?.nuit ?? null,
+      },
+      plan: { name: plan.name, monthlyPrice: plan.monthlyPrice },
+      months: payment.months,
+      amount: payment.amount,
+      method: payment.method,
+      reference: payment.reference,
+      notes: payment.notes,
+      periodStart: payment.periodStart,
+      periodEnd: payment.periodEnd,
+    };
   }
 
   /** Cria a subscrição inicial de um novo cliente (período de teste). */
@@ -209,9 +255,15 @@ export class SubscriptionService {
         .where(eq(subscriptions.id, current.id))
         .returning();
 
+      // Nº de recibo sequencial em toda a plataforma: REC-2026-0001
+      const { rows } = await tx.execute(sql`SELECT nextval('subscription_receipt_seq') AS n`);
+      const year = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Maputo', year: 'numeric' }).format(now);
+      const receiptNumber = `REC-${year}-${String((rows[0] as { n: string }).n).padStart(4, '0')}`;
+
       const [payment] = await tx
         .insert(subscriptionPayments)
         .values({
+          receiptNumber,
           subscriptionId: current.id,
           planId: plan.id,
           amount,

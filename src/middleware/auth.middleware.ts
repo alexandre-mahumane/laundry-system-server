@@ -32,6 +32,7 @@ declare global {
 interface TokenPayload {
   userId: string;
   role: Role;
+  iat?: number;
 }
 
 export function signToken(userId: string, role: Role) {
@@ -54,6 +55,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   // Carregamos sempre o utilizador: assim um utilizador desativado perde o acesso imediatamente.
   const [user] = await db.select().from(users).where(eq(users.id, payload.userId));
   if (!user || user.status !== 'active') throw new UnauthorizedError('Conta desativada ou inexistente.');
+  // Sessões abertas antes de mudar/recuperar a palavra-passe deixam de valer
+  if (user.passwordChangedAt && payload.iat && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+    throw new UnauthorizedError('A palavra-passe foi alterada. Entre novamente.');
+  }
 
   let ownerAdminId: string | null = null;
   let operatorLaundryId: string | null = null;

@@ -68,6 +68,8 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   planId: uuid('plan_id')
     .references(() => subscriptionPlans.id)
     .notNull(),
+  // Nº do recibo emitido ao cliente (REC-2026-0001)
+  receiptNumber: varchar('receipt_number', { length: 30 }).unique(),
   amount: numeric('amount', { mode: 'number', precision: 10, scale: 2 }).notNull(),
   months: integer('months').notNull(),
   method: paymentMethodEnum('method').notNull(),

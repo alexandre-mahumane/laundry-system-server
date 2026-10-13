@@ -16,6 +16,12 @@ process.env.JWT_SECRET ??= 'test-secret-test-secret-123';
 process.env.NODE_ENV = 'test';
 
 let server: Server;
+const smsLog: string[] = [];
+const originalInfo = console.info;
+console.info = (...args: unknown[]) => {
+  if (String(args[0]).startsWith('[sms:simulado]')) smsLog.push(String(args[0]));
+  else originalInfo(...args);
+};
 let base = '';
 
 async function call(method: string, path: string, token?: string, body?: unknown) {
@@ -38,7 +44,7 @@ before(async () => {
   const { users } = await import('../src/db/schemasPath');
   const { createApp } = await import('../src/app');
 
-  await db.execute(sql`TRUNCATE subscription_payments, subscriptions, sms_allocation, sms_wallet_customer, order_service, orders, clients, laundry_service, operators_laundries, laundry, users CASCADE`);
+  await db.execute(sql`TRUNCATE password_resets, order_events, order_payments, invoices, expenses, cash_closings, subscription_payments, subscriptions, sms_allocation, sms_wallet_customer, order_service, orders, clients, laundry_service, operators_laundries, laundry, users CASCADE`);
   await db.insert(users).values({
     username: 'Staff', email: 'staff@test.mz', phone: '800000000', role: 'staff', adminType: 'none',
     password: await bcrypt.hash('staff-pass-123', 10),
@@ -241,6 +247,138 @@ describe('relatórios', () => {
   });
 });
 
+
+describe('pagamentos parciais, caixa, despesas e faturas', () => {
+  test('adiantamento deixa o pedido "parcial"; não aceita pagar mais do que falta', async () => {
+    const order = await call('POST', `/order/laundry/${ctx.laundryA}`, ctx.operator, {
+      client: { name: 'Zeca Parcial', phone: '845550001' },
+      order: {
+        services: [{ id: ctx.duvet, quantity: 2 }],
+        payment: { amount: 400, method: 'mpesa', reference: 'ABC123' },
+        dueDate: '2030-01-01T10:00:00Z',
+        pieceCount: 2,
+        damageNotes: 'Mancha no canto',
+      },
+    });
+    assert.equal(order.status, 201, JSON.stringify(order.body));
+    assert.equal(order.body.value, 1000);
+    assert.equal(order.body.paymentStatus, 'partial');
+    assert.equal(order.body.paidAmount, 400);
+    assert.equal(order.body.balance, 600);
+    assert.equal(order.body.pieceCount, 2);
+    assert.equal(order.body.payments.length, 1);
+    ctx.partialOrder = order.body.id;
+
+    const tooMuch = await call('POST', `/order/${ctx.partialOrder}/payments`, ctx.operator, { amount: 601, method: 'cash' });
+    assert.equal(tooMuch.status, 400);
+
+    const rest = await call('POST', `/order/${ctx.partialOrder}/payments`, ctx.operator, { amount: 600, method: 'cash' });
+    assert.equal(rest.status, 201);
+    assert.equal(rest.body.paymentStatus, 'paid');
+    assert.equal(rest.body.balance, 0);
+    assert.ok(rest.body.paidAt);
+    ctx.cashPaymentId = rest.body.payments.find((p: any) => p.method === 'cash').id;
+  });
+
+  test('anular pagamento: operador não pode, admin pode; fica no histórico', async () => {
+    const op = await call('DELETE', `/order/${ctx.partialOrder}/payments/${ctx.cashPaymentId}`, ctx.operator);
+    assert.equal(op.status, 403);
+    const admin = await call('DELETE', `/order/${ctx.partialOrder}/payments/${ctx.cashPaymentId}`, ctx.admin);
+    assert.equal(admin.status, 200);
+    assert.equal(admin.body.paymentStatus, 'partial');
+    assert.equal(admin.body.paidAmount, 400);
+    assert.ok(admin.body.payments.find((p: any) => p.id === ctx.cashPaymentId).voidedAt);
+    const types = admin.body.events.map((e: any) => e.type);
+    assert.deepEqual(types.slice(0, 2), ['created', 'payment_added']);
+    assert.ok(types.includes('payment_voided'));
+  });
+
+  test('despesas e lucro no resumo', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Maputo' }).format(new Date());
+    const expense = await call('POST', '/expenses', ctx.operator, {
+      laundryId: ctx.laundryA, category: 'detergents', amount: 250, paidFromCash: true, expenseDate: today,
+    });
+    assert.equal(expense.status, 201, JSON.stringify(expense.body));
+    const del = await call('DELETE', `/expenses/${expense.body.id}`, ctx.operator);
+    assert.equal(del.status, 403, 'operador não apaga despesas');
+
+    const summary = await call('GET', `/analytics/summary?period=today&laundryId=${ctx.laundryA}`, ctx.admin);
+    assert.equal(summary.body.expenses.current, 250);
+    assert.equal(summary.body.profit.current, summary.body.received.current - 250);
+    // 1200 (pedidos anteriores) + 400 (adiantamento) ; o pagamento anulado não conta
+    assert.equal(summary.body.received.current, 1600);
+
+    const methods = await call('GET', `/analytics/payment-methods?period=today&laundryId=${ctx.laundryA}`, ctx.admin);
+    assert.equal(methods.body.find((m: any) => m.method === 'mpesa').amount, 400);
+  });
+
+  test('fecho de caixa: numerário esperado = recebido em numerário - despesas da gaveta', async () => {
+    const day = await call('GET', `/cash/day?laundryId=${ctx.laundryA}`, ctx.operator);
+    assert.equal(day.status, 200);
+    assert.equal(day.body.cashIn, 1200);
+    assert.equal(day.body.cashOut, 250);
+    assert.equal(day.body.expectedCash, 950);
+
+    const close = await call('POST', '/cash/close', ctx.operator, { laundryId: ctx.laundryA, countedCash: 900, notes: 'Faltam 50' });
+    assert.equal(close.status, 201);
+    assert.equal(close.body.closing.difference, -50);
+    const again = await call('POST', '/cash/close', ctx.operator, { laundryId: ctx.laundryA, countedCash: 950 });
+    assert.equal(again.status, 409);
+    const reopenOp = await call('DELETE', `/cash/closings/${close.body.closing.id}`, ctx.operator);
+    assert.equal(reopenOp.status, 403);
+  });
+
+  test('fatura exige NUIT da lavandaria; numeração sequencial; IVA incluído', async () => {
+    const noNuit = await call('POST', `/order/${ctx.partialOrder}/invoice`, ctx.admin, {});
+    assert.equal(noNuit.status, 400);
+    await call('PUT', `/laundry/${ctx.laundryA}`, ctx.admin, { nuit: '400123456' });
+
+    const invoice = await call('POST', `/order/${ctx.partialOrder}/invoice`, ctx.operator, { clientNuit: '111222333' });
+    assert.equal(invoice.status, 201, JSON.stringify(invoice.body));
+    assert.match(invoice.body.number, /^FT \d{4}\/0001$/);
+    assert.equal(invoice.body.total, 1000);
+    assert.equal(invoice.body.subtotal, 862.07);
+    assert.equal(invoice.body.vat, 137.93);
+    const same = await call('POST', `/order/${ctx.partialOrder}/invoice`, ctx.admin, {});
+    assert.equal(same.body.id, invoice.body.id, 'uma fatura por pedido');
+
+    const other = await call('POST', `/order/${ctx.order2}/invoice`, ctx.admin, {});
+    assert.match(other.body.number, /\/0002$/);
+
+    const full = await call('GET', `/invoices/${invoice.body.id}`, ctx.operator);
+    assert.equal(full.body.laundry.nuit, '400123456');
+    assert.equal(full.body.order.services.length, 1);
+  });
+});
+
+describe('recuperar palavra-passe', () => {
+  test('código por SMS redefine a senha e termina sessões antigas', async () => {
+    const unknown = await call('POST', '/auth/forgot-password', undefined, { identifier: 'naoexiste@test.mz' });
+    assert.equal(unknown.status, 200, 'não revela se a conta existe');
+
+    smsLog.length = 0;
+    const ask = await call('POST', '/auth/forgot-password', undefined, { identifier: '84 777 0001' });
+    assert.equal(ask.status, 200);
+    const code = smsLog.join(' ').match(/\b(\d{6})\b/)?.[1];
+    assert.ok(code, 'SMS com o código');
+
+    const wrong = await call('POST', '/auth/reset-password', undefined, { identifier: 'joao@test.mz', code: code === '000000' ? '111111' : '000000', newPassword: 'nova-senha-1' });
+    assert.equal(wrong.status, 400);
+
+    const ok = await call('POST', '/auth/reset-password', undefined, { identifier: 'joao@test.mz', code, newPassword: 'nova-senha-1' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const reuse = await call('POST', '/auth/reset-password', undefined, { identifier: 'joao@test.mz', code, newPassword: 'outra-senha-2' });
+    assert.equal(reuse.status, 400, 'código só funciona uma vez');
+
+    await new Promise((r) => setTimeout(r, 1100));
+    const oldSession = await call('GET', '/auth/me', ctx.operator);
+    assert.equal(oldSession.status, 401, 'sessão antiga deixa de valer');
+    const login = await call('POST', '/auth/login', undefined, { email: 'joao@test.mz', password: 'nova-senha-1' });
+    assert.equal(login.status, 200);
+    ctx.operator = login.body.token;
+  });
+});
+
 describe('expiração da subscrição', () => {
   test('subscrição expirada bloqueia novos pedidos mas permite consultar', async () => {
     await call('PUT', `/platform/tenants/${ctx.adminId}/subscription`, ctx.staff, { expiresAt: '2020-01-01T00:00:00Z' });
@@ -265,6 +403,11 @@ describe('expiração da subscrição', () => {
     const days = (new Date(pay.body.subscription.expiresAt).getTime() - Date.now()) / 86_400_000;
     assert.ok(days > 85 && days < 93, `expira em ~3 meses (${days})`);
     assert.equal(pay.body.payment.amount, ctx.plan.monthlyPrice * 3);
+    assert.match(pay.body.payment.receiptNumber, /^REC-\d{4}-\d{4}$/);
+    const receipt = await call('GET', `/subscription/payments/${pay.body.payment.id}/receipt`, ctx.admin);
+    assert.equal(receipt.status, 200);
+    assert.equal(receipt.body.client.name, 'Maria Sitoe');
+    assert.equal(receipt.body.months, 3);
 
     const me = await call('GET', '/subscription/me', ctx.admin);
     assert.equal(me.body.status, 'active');

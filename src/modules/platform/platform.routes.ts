@@ -61,6 +61,10 @@ router.get('/payments', async (_req: Request, res: Response) => {
   res.json(await platform.listPayments(200));
 });
 
+router.get('/payments/:paymentId/receipt', async (req: Request, res: Response) => {
+  res.json(await subscriptions.getReceipt(parse(uuidSchema, req.params.paymentId)));
+});
+
 router.get('/plans', async (_req: Request, res: Response) => {
   res.json(await subscriptions.listPlans(true));
 });

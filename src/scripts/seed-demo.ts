@@ -4,7 +4,10 @@ import { env } from '../config/env';
 import { closeDb, db } from '../db/connection';
 import {
   clients,
+  expenses,
   laundries,
+  orderEvents,
+  orderPayments,
   laundryService,
   operatorsLaundries,
   orders,
@@ -95,7 +98,11 @@ async function main() {
           const age = day;
           const status = age > 4 ? (random() < 0.04 ? 'cancelled' : 'delivered') : age > 1 ? pick(['ready', 'delivered', 'in_processing'] as const) : 'in_processing';
           const paid = status !== 'cancelled' && (status === 'delivered' ? random() < 0.92 : random() < 0.4);
-          const paidAt = paid ? new Date(orderDate.getTime() + (status === 'delivered' ? 2 : 0) * 86_400_000) : null;
+          const paidAtRaw = paid ? new Date(orderDate.getTime() + (status === 'delivered' ? 2 : 0) * 86_400_000) : null;
+          const paidAt = paidAtRaw && paidAtRaw.getTime() > now ? new Date(now) : paidAtRaw;
+          // Alguns clientes deixam um adiantamento de metade
+          const deposit = !paid && status !== 'cancelled' && random() < 0.35 ? Math.round(value / 2) : 0;
+          const method = pick(['cash', 'cash', 'cash', 'mpesa', 'mpesa', 'emola', 'mkesh'] as const);
           seq += 1;
           const [order] = await db
             .insert(orders)
@@ -106,18 +113,44 @@ async function main() {
               operatorId: pick(operatorIds),
               status,
               value,
-              paymentStatus: paid ? 'paid' : 'not_paid',
+              paymentStatus: paid ? 'paid' : deposit > 0 ? 'partial' : 'not_paid',
+              paidAmount: paid ? value : deposit,
+              dueDate: new Date(orderDate.getTime() + 2 * 86_400_000),
+              pieceCount: lines.reduce((sum, l) => sum + l.quantity, 0),
               orderDate,
-              paidAt: paidAt && paidAt.getTime() > now ? new Date(now) : paidAt,
+              paidAt,
               readyAt: status === 'ready' || status === 'delivered' ? new Date(orderDate.getTime() + 86_400_000) : null,
               deliveredAt: status === 'delivered' ? new Date(Math.min(now, orderDate.getTime() + 2 * 86_400_000)) : null,
               cancelledAt: status === 'cancelled' ? orderDate : null,
             })
             .returning();
           await db.insert(orderService).values(lines.map((l) => ({ orderId: order.id, serviceId: l.s.id, quantity: l.quantity, price: l.s.price, total: l.total })));
+          await db.insert(orderEvents).values({ orderId: order.id, userId: order.operatorId, type: 'created', details: { value }, createdAt: orderDate });
+          if (deposit > 0) {
+            await db.insert(orderPayments).values({ orderId: order.id, laundryId: laundry.id, amount: deposit, method, receivedBy: order.operatorId, createdAt: orderDate });
+          }
+          if (paid && paidAt) {
+            await db.insert(orderPayments).values({ orderId: order.id, laundryId: laundry.id, amount: value, method, receivedBy: order.operatorId, createdAt: paidAt });
+          }
         }
       }
-      await db.update(laundries).set({ orderSeq: seq }).where(eq(laundries.id, laundry.id));
+      await db.update(laundries).set({ orderSeq: seq, nuit: `40012345${li}` }).where(eq(laundries.id, laundry.id));
+
+      // Despesas semanais típicas
+      for (let week = 16; week >= 0; week--) {
+        const expenseDate = new Date(now - week * 7 * 86_400_000).toISOString().slice(0, 10);
+        await db.insert(expenses).values([
+          { laundryId: laundry.id, category: 'detergents', amount: 1500 + Math.round(random() * 800), description: 'Detergente e amaciador', paidFromCash: true, expenseDate },
+          { laundryId: laundry.id, category: 'transport', amount: 300 + Math.round(random() * 300), description: 'Chapa / combustível', paidFromCash: true, expenseDate },
+        ]);
+        if (week % 4 === 0) {
+          await db.insert(expenses).values([
+            { laundryId: laundry.id, category: 'electricity', amount: 4500 + Math.round(random() * 1500), description: 'Credelec', expenseDate },
+            { laundryId: laundry.id, category: 'water', amount: 1800 + Math.round(random() * 600), description: 'FIPAG', expenseDate },
+            { laundryId: laundry.id, category: 'rent', amount: 15000, description: 'Renda do espaço', expenseDate },
+          ]);
+        }
+      }
     }
   }
 

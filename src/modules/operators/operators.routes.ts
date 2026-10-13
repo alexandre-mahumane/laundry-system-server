@@ -126,7 +126,7 @@ router.put('/:operatorId', async (req: Request, res: Response) => {
 
   await db
     .update(users)
-    .set({ ...input, ...(password && { password: await bcrypt.hash(password, 10) }) })
+    .set({ ...input, ...(password && { password: await bcrypt.hash(password, 10), passwordChangedAt: new Date() }) })
     .where(eq(users.id, operator.id));
 
   const { adminId, ...updated } = await findOperator(req, operator.id);
