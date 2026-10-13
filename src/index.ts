@@ -1,29 +1,23 @@
-import './modules/orders/orders.schedule';
-import './modules/client/jobs/generate-monthly-reports';
-import express from 'express';
-import { createServer } from 'http';
-import apiRoutes from './routes';
-import 'dotenv/config';
-import { errorMiddleware } from './Middleware/errors.middleware';
-import cors from 'cors';
+import { env } from './config/env';
+import { createApp } from './app';
+import { closeDb } from './db/connection';
+import { startScheduler } from './jobs/scheduler';
 
-const app = express();
-const server = createServer(app);
-app.use(express.json());
-
-app.use(cors());
-app.use('/api/v1', apiRoutes);
-
-app.use(errorMiddleware);
-
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+const app = createApp();
+const server = app.listen(env.PORT, () => {
+  console.info(`Servidor a correr na porta ${env.PORT} (${env.NODE_ENV})`);
 });
 
-process.on('uncaughtException', (error) => {
-  console.error('Uncaught Exception:', error);
+startScheduler();
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
 });
 
-server.listen(4000, () => {
-  console.log('Server listen port 4000');
-});
+const shutdown = () => {
+  server.close(() => {
+    closeDb().finally(() => process.exit(0));
+  });
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

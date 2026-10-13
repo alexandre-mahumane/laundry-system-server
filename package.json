@@ -1,19 +1,24 @@
 {
-  "name": "server",
+  "name": "laundry-saas-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "API do SaaS de gestão de lavandarias",
+  "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "seed": "tsx add-user.seed.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test test/*.test.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/scripts/migrate.ts",
+    "db:migrate:prod": "node dist/scripts/migrate.js",
+    "create-staff": "tsx src/scripts/create-staff.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@emailjs/browser": "^4.4.1",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
@@ -35,8 +40,6 @@
     "@types/nodemailer": "^7.0.11",
     "@types/pg": "^8.15.4",
     "drizzle-kit": "^0.31.4",
-    "nodemon": "^3.1.10",
-    "ts-node-dev": "^2.0.0",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3"
   }

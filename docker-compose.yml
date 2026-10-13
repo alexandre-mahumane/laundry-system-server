@@ -1,24 +1,22 @@
-
+# Ambiente local de desenvolvimento: API + Postgres
 services:
-  app:
+  api:
     build: .
     ports:
-      - "3000:3000"
+      - "4000:4000"
+    env_file: .env
     environment:
-      - NODE_ENV=development
-      - DATABASE_URL=postgresql://user:krawkpp1@postgres:5432/laundry
-    volumes:
-      - .:/app
-      - /app/node_modules
+      DATABASE_URL: postgresql://${POSTGRES_USER:-laundry}:${POSTGRES_PASSWORD:-laundry}@postgres:5432/${POSTGRES_DB:-laundry}
     depends_on:
       - postgres
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: krawkpp1
-      POSTGRES_DB: laundry
-    ports: 
+      POSTGRES_USER: ${POSTGRES_USER:-laundry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-laundry}
+      POSTGRES_DB: ${POSTGRES_DB:-laundry}
+      TZ: Africa/Maputo
+    ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data

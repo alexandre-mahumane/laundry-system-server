@@ -1,28 +1,35 @@
 import { Router } from 'express';
-import userRoute from './user.routes';
-import authRoute from './auth.routes';
-import laundryRoutes from './laundry.routes';
-import operatorRoutes from './operator.routes';
-import clientRoutes from './client.routes';
-import orderRouter from './order.routes';
-import serviceRoute from './service.routes';
-import reportsRoute from './reports.routes';
-import multiRoutes from './multi.routes';
-import dashboardRoutes from './dashboard.routes';
-import smsRoutes from './sms.routes';
+import { rateLimit } from '../middleware/rate-limit.middleware';
+import analyticsRoutes from '../modules/analytics/analytics.routes';
+import authRoutes from '../modules/auth/auth.routes';
+import clientRoutes from '../modules/clients/clients.routes';
+import laundryRoutes from '../modules/laundry/laundry.routes';
+import operatorRoutes from '../modules/operators/operators.routes';
+import { ordersController } from '../modules/orders/orders.controller';
+import orderRoutes from '../modules/orders/orders.routes';
+import platformRoutes from '../modules/platform/platform.routes';
+import serviceRoutes from '../modules/services/services.routes';
+import smsRoutes from '../modules/sms/sms.routes';
+import subscriptionRoutes from '../modules/subscription/subscription.routes';
 
-const apiRoutes = Router();
+const api = Router();
 
-apiRoutes.use('/users', userRoute);
-apiRoutes.use('/auth', authRoute);
-apiRoutes.use('/laundry', laundryRoutes);
-apiRoutes.use('/multi-laundries', multiRoutes);
-apiRoutes.use('/operator', operatorRoutes);
-apiRoutes.use('/client', clientRoutes);
-apiRoutes.use('/order', orderRouter);
-apiRoutes.use('/service', serviceRoute);
-apiRoutes.use('/reports', reportsRoute);
-apiRoutes.use('/dashboard', dashboardRoutes);
-apiRoutes.use('/sms', smsRoutes);
+api.get('/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
 
-export default apiRoutes;
+// Público: o cliente final acompanha o pedido com o telefone (+ código opcional)
+api.get('/public/track', rateLimit({ windowMs: 60_000, max: 20 }), ordersController.track);
+
+api.use('/auth', authRoutes);
+api.use('/subscription', subscriptionRoutes);
+api.use('/platform', platformRoutes);
+api.use('/laundry', laundryRoutes);
+api.use('/operator', operatorRoutes);
+api.use('/client', clientRoutes);
+api.use('/order', orderRoutes);
+api.use('/service', serviceRoutes);
+api.use('/analytics', analyticsRoutes);
+api.use('/sms', smsRoutes);
+
+export default api;

@@ -1,94 +1,40 @@
 import { Request, Response } from 'express';
+import { parse, uuidSchema } from '../../helpers/validation';
+import { createOrderSchema, listOrdersSchema, trackOrderSchema, updateOrderSchema } from './orders.schemas';
 import { OrdersService } from './orders.service';
-import { OrdersDto } from '../../types/orders.dto';
 
-export class OrdersController {
-  private ordersService = new OrdersService();
+const service = new OrdersService();
 
-  async createOrder(req: Request, res: Response) {
-    const { laundryId } = req.params;
-    const operatorId: string = req.user.userId;
-    const dto: OrdersDto = req.body;
-    
- 
+export const ordersController = {
+  async create(req: Request, res: Response) {
+    const laundryId = parse(uuidSchema, req.params.laundryId);
+    const input = parse(createOrderSchema, req.body);
+    res.status(201).json(await service.create(req.auth, laundryId, input));
+  },
 
-    const result = await this.ordersService.createOrder(laundryId, operatorId, dto); 
+  async update(req: Request, res: Response) {
+    const orderId = parse(uuidSchema, req.params.orderId);
+    const input = parse(updateOrderSchema, req.body);
+    res.json(await service.update(req.auth, orderId, input));
+  },
 
-    return res.status(201).json(result);
-  }
- 
-  updateOrder = async (req: Request, res: Response) => {
-    const { orderId } = req.params;
+  async get(req: Request, res: Response) {
+    res.json(await service.get(req.auth, parse(uuidSchema, req.params.orderId)));
+  },
 
-    await this.ordersService.updateOrder(orderId, req.body.order);
-    return res.status(200).json({ message: 'Order updated successfully' });
-  };
+  /** GET /order?laundryId=... (sem laundryId: todas as lavandarias do utilizador) */
+  async list(req: Request, res: Response) {
+    const laundryId = req.query.laundryId ? parse(uuidSchema, req.query.laundryId) : undefined;
+    res.json(await service.list(req.auth, laundryId, parse(listOrdersSchema, req.query)));
+  },
 
-  getOrderById = async (req: Request, res: Response) => {
-    const { orderId } = req.params;
-    const order = await this.ordersService.getOrderById(orderId);
-    return res.status(200).json(order);
-  };
+  async listByLaundry(req: Request, res: Response) {
+    const laundryId = parse(uuidSchema, req.params.laundryId);
+    res.json(await service.list(req.auth, laundryId, parse(listOrdersSchema, req.query)));
+  },
 
-  async getOrdersByOperatorId(req: Request, res: Response) {
-    const { operatorId } = req.params;
-    const { page = 1, limit = 10, status, paymentStatus } = req.query;
-    const orders = await this.ordersService.getOrdersByOperatorId(
-      operatorId,
-      Number(page),
-      Number(limit),
-      paymentStatus as 'paid' | 'not_paid',
-      status as 'in_processing' | 'ready' | 'delivered',
-    );
-    return res.status(200).json(orders);
-  }
-
-  async getOrdersByLaundryId(req: Request, res: Response) {
-    const { laundryId } = req.params;
-    const {
-      page = 1,
-      limit = 10, 
-      status,
-      phone,
-      paymentStatus,
-      startDate,
-      endDate,
-      orderNumber,
-
-    } = req.query;
-    const orders = await this.ordersService.getOrdersByLaundryId(
-      laundryId,
-
-      Number(page),
-      Number(limit),
-      phone as string,
-      status as 'in_processing' | 'ready' | 'delivered',
-      paymentStatus as 'paid' | 'not_paid',
-      startDate as string,
-      endDate as string,
-      orderNumber as string
-
-    );
-    return res.status(200).json(orders);
-  }
-
-  // async getAll(req: Request, res: Response) {
-  //   return res.status(200).json(await this.ordersService.getAll());
-  // }
-  async ordersToday(req: Request, res: Response) {
-    const { laundryId } = req.params;
-
-    return res
-      .status(200)
-      .json(await this.ordersService.getOrdersToday(laundryId));
-  }
-  async ordersReceivedMoneyReportWeekly(req: Request, res: Response) {
-    const { laundryId } = req.params;
-
-    return res
-      .status(200)
-      .json(
-        await this.ordersService.ordersReceivedMoneyReportWeekly(laundryId),
-      );
-  }
-}
+  async track(req: Request, res: Response) {
+    const { phone, code } = parse(trackOrderSchema, req.query);
+    res.json(await service.track(phone, code));
+  },
+};

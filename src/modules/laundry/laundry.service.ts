@@ -1,101 +1,114 @@
-import { ConflictException } from '../../helpers/GlobalException/api.error';
-import { BadRequestException } from '../../helpers/GlobalException/badrequest.exception';
-import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
-import { LaundryDTO } from '../../types/laundry.dto';
-import { LaundryRepository } from './laundry.repository';
+import { and, asc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
+import { db, DbClient } from '../../db/connection';
+import { laundries, operatorsLaundries, users } from '../../db/schemasPath';
+import { AuthUser } from '../../middleware/auth.middleware';
+import { ConflictError, ForbiddenError } from '../../helpers/errors';
+import { paginate } from '../../helpers/pagination';
+import { access } from '../access/access.service';
+import { SubscriptionService } from '../subscription/subscription.service';
+import { LaundryInput } from './laundry.schemas';
+
+const subscriptions = new SubscriptionService();
+
 export class LaundryService {
-  private laundryRepository = new LaundryRepository();
+  /** Lavandarias do utilizador autenticado, com nº de operadores. */
+  async mine(auth: AuthUser) {
+    const ids = await access.laundryIds(auth);
+    if (ids === null) throw new ForbiddenError('Use a listagem geral de lavandarias.');
+    if (ids.length === 0) return [];
 
-  async create(dto: LaundryDTO, adminId: string, tx?: any) {
-    try {
-      
-   
-    const verifyLaundryName = await this.laundryRepository.findByName(
-      dto.name,
-      adminId,
-      tx
-    );
+    return db
+      .select({
+        ...this.publicColumns(),
+        operators: sql<number>`(SELECT COUNT(*)::int FROM operators_laundries ol WHERE ol.laundry_id = "laundry"."id")`,
+      })
+      .from(laundries)
+      .where(inArray(laundries.id, ids))
+      .orderBy(asc(laundries.createdAt));
+  }
 
-    const verifyLaundryPhone = await this.laundryRepository.findByPhone(
-      dto.phone,
-      adminId,
-      tx
-    );
+  async listAll(page: number, limit: number, search?: string) {
+    const where = and(eq(laundries.isDeleted, false), search ? ilike(laundries.name, `%${search}%`) : undefined);
+    const rows = await db
+      .select({ ...this.publicColumns(), adminName: users.username, adminEmail: users.email })
+      .from(laundries)
+      .innerJoin(users, eq(users.id, laundries.adminId))
+      .where(where)
+      .orderBy(asc(laundries.name))
+      .limit(limit)
+      .offset((page - 1) * limit);
+    const [{ total }] = await db.select({ total: sql<number>`COUNT(*)::int` }).from(laundries).where(where);
+    return paginate(rows, total, page, limit);
+  }
 
-    if (dto.email) {
-      const verifyLaundryEmail = await this.laundryRepository.findByEmail(
-        dto.email,
-        adminId,
-        tx
-      );
+  async create(adminId: string, input: LaundryInput, client: DbClient = db) {
+    await this.assertUnique(adminId, input, undefined, client);
+    const [created] = await client.insert(laundries).values({ ...input, adminId }).returning();
+    return created;
+  }
 
-      if (verifyLaundryEmail !== null) {
-        throw new ConflictException(
-          'O email ja existe numa das suas lavandarias',
+  async createForAdmin(auth: AuthUser, input: LaundryInput) {
+    await subscriptions.assertWithinLimit(auth.id, 'laundries');
+    return this.create(auth.id, input);
+  }
+
+  async update(auth: AuthUser, laundryId: string, input: Partial<LaundryInput>) {
+    const laundry = await access.laundry(auth, laundryId);
+    await this.assertUnique(laundry.adminId, input, laundry.id);
+    const [updated] = await db
+      .update(laundries)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(laundries.id, laundryId))
+      .returning();
+    return updated;
+  }
+
+  async remove(auth: AuthUser, laundryId: string) {
+    await access.laundry(auth, laundryId);
+    await db.transaction(async (tx) => {
+      await tx.update(laundries).set({ isDeleted: true, status: 'inactive', updatedAt: new Date() }).where(eq(laundries.id, laundryId));
+      // Operadores ficam livres para serem associados a outra lavandaria
+      await tx.delete(operatorsLaundries).where(eq(operatorsLaundries.laundryId, laundryId));
+    });
+  }
+
+  private async assertUnique(adminId: string, input: Partial<LaundryInput>, exceptId?: string, client: DbClient = db) {
+    if (input.phone) {
+      const [taken] = await client
+        .select({ id: laundries.id })
+        .from(laundries)
+        .where(and(eq(laundries.phone, input.phone), exceptId ? ne(laundries.id, exceptId) : undefined));
+      if (taken) throw new ConflictError('Já existe uma lavandaria com este número de telefone.');
+    }
+    if (input.name) {
+      const [taken] = await client
+        .select({ id: laundries.id })
+        .from(laundries)
+        .where(
+          and(
+            eq(laundries.adminId, adminId),
+            eq(laundries.isDeleted, false),
+            sql`LOWER(${laundries.name}) = LOWER(${input.name})`,
+            exceptId ? ne(laundries.id, exceptId) : undefined,
+          ),
         );
-      }
-       
-    }
-
-    if (verifyLaundryName !== null) {
-      throw new ConflictException('O nome ja existe numa das suas lavandarias');
-    }
-
-    if (verifyLaundryPhone !== null) {
-      throw new ConflictException('O número de telefone indisponivel');
-    }
-
-    return await this.laundryRepository.create(adminId, dto, tx);
-     } catch (error) {
-      console.log(error)
-      throw new BadRequestException('Erro ao criar a lavandaria.');
+      if (taken) throw new ConflictError('Já tem uma lavandaria com este nome.');
     }
   }
 
-  async update(dto: LaundryDTO, laundryId: string) {
-    await this.findById(laundryId);
-
-    await this.laundryRepository.update(laundryId, dto);
-  }
-
-  async findAll(page: number = 1, offset: number = 10, laundryName?: string) {
-    return await this.laundryRepository.findAll(page, offset, laundryName);
-  }
-
-  async findById(laundryId: string) {
-    const laundry = await this.laundryRepository.findById(laundryId);
-    if (laundry == null)
-      throw new NotFoundException('Lavandaria não encontrada');
-
-    return laundry;
-  }
-
-  async findByAdmin(adminId: string) {
-    console.log(adminId)
-    const laundry = await this.laundryRepository.findByAdmin(adminId);
-
-    if (laundry == null)
-      throw new NotFoundException('Lavandaria não encontrada');
-
-    return laundry;
-  }
-
-  async findByOperator(operatorId: string) {
-    const laundry = await this.laundryRepository.findByOperator(operatorId);
-
-    if (laundry == null)
-      throw new NotFoundException('Lavandaria não encontrada para este operador');
-
-    return laundry;
-  }
-
-  async deleteById(laundryId: string) {
-    await this.findById(laundryId);
-
-    this.laundryRepository.deleteById(laundryId);
-  }
-
-  async deleteAllByAdmin(adminId: string) {
-    this.laundryRepository.deleteAllByAdmin(adminId);
+  private publicColumns() {
+    return {
+      id: laundries.id,
+      name: laundries.name,
+      email: laundries.email,
+      phone: laundries.phone,
+      location: laundries.location,
+      adminId: laundries.adminId,
+      status: laundries.status,
+      hasBilling: laundries.hasBilling,
+      hasEmailService: laundries.hasEmailService,
+      hasSmSService: laundries.hasSmSService,
+      createdAt: laundries.createdAt,
+    };
   }
 }

@@ -1,260 +1,159 @@
-import { OrdersDto, OrderUpdateDto } from '../../types/orders.dto';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '../../db/connection';
+import { clients, laundries, laundryService, orders, orderService } from '../../db/schemasPath';
+import { AuthUser } from '../../middleware/auth.middleware';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../helpers/errors';
+import { roundMoney } from '../../helpers/money';
+import { paginate } from '../../helpers/pagination';
+import { access } from '../access/access.service';
+import { notifications } from '../notifications/notification.service';
 import { OrdersRepository } from './orders.repository';
-import { LaundryService } from '../laundry/laundry.service';
-import { NotFoundException } from '../../helpers/GlobalException/notfound.exception';
-import { ClientService } from '../client/client.service';
-import { LaundryServiceService } from '../services/laundry-service.service';
-import { SmsService } from '../sms/sms.service';
-import { smsService } from '../../helpers/sms.service';
-import { sendEmail } from '../../helpers/email';
+import { CreateOrderInput, ListOrdersInput, UpdateOrderInput } from './orders.schemas';
 
 export class OrdersService {
-  private ordersRepository = new OrdersRepository();
-  private laundryService = new LaundryService();
-  private clientService = new ClientService();
-  private services = new LaundryServiceService();
-  private smsService = new SmsService();
+  private repository = new OrdersRepository();
 
+  async create(auth: AuthUser, laundryId: string, input: CreateOrderInput) {
+    await access.laundry(auth, laundryId);
 
+    const order = await db.transaction(async (tx) => {
+      // Serviços vêm sempre da BD: o preço de referência e a lavandaria são validados aqui.
+      const serviceIds = [...new Set(input.order.services.map((item) => item.id))];
+      const catalog = await tx
+        .select()
+        .from(laundryService)
+        .where(and(inArray(laundryService.id, serviceIds), eq(laundryService.laundryId, laundryId), eq(laundryService.isActive, true)));
+      const byId = new Map(catalog.map((service) => [service.id, service]));
 
-  async createOrder(laundryId: string, userId: string, dto: OrdersDto) {
-    await this.laundryService.findById(laundryId);
+      const lines = input.order.services.map((item) => {
+        const service = byId.get(item.id);
+        if (!service) throw new BadRequestError('Um dos serviços selecionados não existe ou está inativo.');
+        const unitPrice = item.unitPrice ?? service.price;
+        return { ...item, unitPrice, total: roundMoney(unitPrice * item.quantity) };
+      });
+      const value = roundMoney(lines.reduce((sum, line) => sum + line.total, 0));
 
-    const client = await this.clientService.findByPhone(
-      laundryId,
-      dto.client.phone,
-    );
+      // Cliente identificado pelo telefone (exato) dentro da lavandaria
+      let [client] = await tx
+        .select()
+        .from(clients)
+        .where(and(eq(clients.laundryId, laundryId), eq(clients.phone, input.client.phone)))
+        .limit(1);
+      if (!client) {
+        [client] = await tx
+          .insert(clients)
+          .values({ ...input.client, laundryId, operatorId: auth.id })
+          .returning();
+      } else if (input.client.email && !client.email) {
+        await tx.update(clients).set({ email: input.client.email }).where(eq(clients.id, client.id));
+      }
 
-    const value = dto.order.service.reduce((acc, service) => acc + (Number(service.price)), 0);
+      // Número sequencial atómico por lavandaria (sem duplicados em pedidos simultâneos)
+      const [{ orderSeq }] = await tx
+        .update(laundries)
+        .set({ orderSeq: sql`${laundries.orderSeq} + 1` })
+        .where(eq(laundries.id, laundryId))
+        .returning({ orderSeq: laundries.orderSeq });
 
-    let clientId: string;
+      const now = new Date();
+      const [created] = await tx
+        .insert(orders)
+        .values({
+          orderNumber: `PED-${orderSeq}`,
+          laundryId,
+          clientId: client.id,
+          operatorId: auth.id,
+          description: input.order.description,
+          value,
+          paymentStatus: input.order.paymentStatus,
+          paidAt: input.order.paymentStatus === 'paid' ? now : null,
+        })
+        .returning();
 
-    if (client && client.length > 0) {
-      clientId = client[0].id;
-    } else {
-      const saveClient = await this.clientService.create(
-        laundryId,
-        userId,
-        dto.client,
+      await tx.insert(orderService).values(
+        lines.map((line) => ({
+          orderId: created.id,
+          serviceId: line.id,
+          quantity: line.quantity,
+          price: line.unitPrice,
+          total: line.total,
+          description: line.description,
+        })),
       );
-      clientId = saveClient.id;
-    }
 
-    const orderSaved = await this.ordersRepository.create(
-      laundryId,
-      userId,
-      clientId,
-      dto,
-      value,
-    );
+      return created;
+    });
 
-    await Promise.all(
-      dto.order.service.map(service => 
-        this.ordersRepository.saveOrderService(orderSaved.id, service.id, service.quantity, service.price, service.description)
-      )
-    );
-
-    try {
-      const client = await this.clientService.findById(clientId);
-      const servicesNames = dto.order.service.map(s => s.description || 'Serviço').join(', ');
-      await sendEmail(
-        client.name,
-        client.phone,
-        servicesNames,
-        dto.order.description || 'Sem descrição',
-        value,
-        'Novo Pedido',
-        dto.order.paymentStatus === 'paid' ? 'Pago' : 'Não Pago',
-        'Não especificado'
-      );
-    } catch (error) {
-      console.error('Failed to send email on order creation:', error);
-    }
-
-    return this.ordersRepository.findByIdWithRelations(orderSaved.id);
+    void notifications.orderCreated(order);
+    return this.repository.findDetailed(order.id);
   }
 
-  async updateOrder(orderId: string, dto: OrderUpdateDto) {
-    const existingOrder = await this.ordersRepository.findById(orderId);
-    if (!existingOrder) {
-      throw new NotFoundException('Pedido não encontrado');
-    }
+  async update(auth: AuthUser, orderId: string, input: UpdateOrderInput) {
+    const current = await access.order(auth, orderId);
 
-    // const verifyServices = await this.ordersRepository.getOrderService(orderId);
-
-    // const servicesIdsComing = dto.serviceTypeId.sort();
-    // const servicesIdsExisting = verifyServices.sort();
-
-    // if (
-    //   servicesIdsExisting.some(
-    //     (item, index) => item.orderId !== servicesIdsComing[index],
-    //   )
-    // ) {
-    //   await Promise.all(
-    //     dto.serviceTypeId.map((id) =>
-    //       this.ordersRepository.saveOrderService(orderId, id),
-    //     ),
-    //   );
-    // }
-    const result = await this.ordersRepository.update(orderId, dto);
-
-    if (dto.status === 'ready' && existingOrder.status !== 'ready') {
-       try {
-         const client = await this.clientService.findById(existingOrder.clientId);
-         if (client) {
-            const firstName = client.name.split(' ')[0];
-            await smsService(client.phone, `Olá, ${firstName}! Seu pedido #${existingOrder.orderNumber} está pronto.Lanvandaria Kubassile.`);
-         }
-       } catch (error) {
-         console.error('Failed to send ready SMS:', error);
-       }
-    }
-
-    if (dto.status === 'delivered' && existingOrder.status !== 'delivered') {
-      try {
-        const client = await this.clientService.findById(existingOrder.clientId);
-        if (client) {
-      
-          await sendEmail(
-            client.name,
-            client.phone,
-            'Serviço de Lavandaria',
-            existingOrder.description || 'Sem descrição',
-            existingOrder.value,
-            'Entregue',
-            existingOrder.paymentStatus === 'paid' ? 'Pago' : 'Não Pago',
-            'Não especificado'
-          );
-        }
-      } catch (error) {
-        console.error('Failed to send delivery email:', error);
+    if (current.status === 'cancelled') throw new BadRequestError('Pedidos cancelados não podem ser alterados.');
+    if (auth.role === 'operator') {
+      if (current.paymentStatus === 'paid' && input.paymentStatus === 'not_paid') {
+        throw new ForbiddenError('Só o administrador pode anular um pagamento.');
+      }
+      if (input.status === 'cancelled' && current.status === 'delivered') {
+        throw new ForbiddenError('Só o administrador pode cancelar um pedido já entregue.');
       }
     }
-    
-    return result;
-  }
 
-  async getOrderById(orderId: string) {
-    const order = await this.ordersRepository.findById(orderId);
-    if (order == null) {
-      throw new NotFoundException('Pedido não encontrado');
-    }
-    return order;
-  }
-  async getOrdersToday(orderId: string) {
-    const order = await this.ordersRepository.getOrdersToday(orderId);
-
-    return order[0];
-  }
-  async ordersReceivedMoneyReportWeekly(laundryId: string) {
-    const order = await this.ordersRepository.ordersReceivedMoneyReportWeekly(
-      laundryId,
-    );
-
-    return order;
-  }
-
-  async getOrdersByOperatorId(
-    operatorId: string,
-    page: number,
-    limit: number,
-    paymentStatus?: 'paid' | 'not_paid',
-    status?: 'in_processing' | 'ready' | 'delivered',
-  ) {
-    return this.ordersRepository.findAllByOperatorId(
-      operatorId,
-      page,
-      limit,
-      paymentStatus,
-      status,
-    );
-  }
-
-  async getOrdersByLaundryId(
-    laundryId: string,
-
-    page: number = 1,
-    limit: number = 10,
-    phone?: string,
-    status?: 'in_processing' | 'ready' | 'delivered',
-    paymentStatus?: 'paid' | 'not_paid',
-    startDate?: string,
-    endDate?: string,
-    orderNumber?: string,
-  ) {
-    return this.ordersRepository.findAllByLaundryId(
-      laundryId,
-      page,
-      limit,
-      phone,
-      status,
-      paymentStatus,
-      startDate,
-      endDate,
-      orderNumber,
-    );
-  }
-
-  // async getAll() {
-  //   return this.ordersRepository.findAll();
-  // }
-
-  async dailyReportsSeed() {
     const now = new Date();
-    now.toLocaleString('pt-PT');
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const day = now.getDate();
-    const data = await this.ordersRepository.findAll(year, month, day);
-    function pad2(num: number): string {
-      return num < 10 ? `0${num}` : `${num}`;
+    const changes: Partial<typeof orders.$inferInsert> = { updatedAt: now };
+
+    if (input.description !== undefined) changes.description = input.description;
+
+    if (input.paymentStatus && input.paymentStatus !== current.paymentStatus) {
+      changes.paymentStatus = input.paymentStatus;
+      changes.paidAt = input.paymentStatus === 'paid' ? now : null;
     }
 
-    const getDate = `${pad2(now.getDate())}-${pad2(
-      now.getMonth() + 1,
-    )}-${now.getFullYear()}`;
+    if (input.status && input.status !== current.status) {
+      changes.status = input.status;
+      if (input.status === 'ready') changes.readyAt = now;
+      if (input.status === 'delivered') {
+        changes.deliveredAt = now;
+        changes.readyAt = current.readyAt ?? now;
+      }
+      if (input.status === 'cancelled') changes.cancelledAt = now;
+      if (input.status === 'in_processing') {
+        changes.readyAt = null;
+        changes.deliveredAt = null;
+      }
+    }
 
-    data.map(async (item) => {
-      await this.ordersRepository.saveOrdersDailyHistoric(
-        item.laundryId,
-        item.totalGain || 0,
-        item.totalServices || 0,
-        getDate,
-      );
-    });
+    const [updated] = await db.update(orders).set(changes).where(eq(orders.id, orderId)).returning();
+
+    if (changes.status === 'ready') void notifications.orderReady(updated);
+    return this.repository.findDetailed(orderId);
   }
 
-  async getOrdersByLaundryLast3Days(laundryId: string) {
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-    
-    const startDate = threeDaysAgo.toISOString().split('T')[0];
-    const endDate = new Date().toISOString().split('T')[0];
-    
-    const result = await this.ordersRepository.findAllByLaundryId(
-      laundryId,
-      1,
-      1000,
-      undefined,
-      undefined,
-      undefined,
-      startDate,
-      endDate
-    );
-    
-    return result.data || [];
+  async get(auth: AuthUser, orderId: string) {
+    await access.order(auth, orderId);
+    return this.repository.findDetailed(orderId);
   }
 
-  async getPendingOrdersByLaundry(laundryId: string) {
-    const result = await this.ordersRepository.findAllByLaundryId(
-      laundryId,
-      1,
-      1000,
-      undefined,
-      'in_processing',
-      undefined
-    );
-    
-    return result.data || [];
+  async list(auth: AuthUser, laundryId: string | undefined, filters: ListOrdersInput) {
+    let laundryIds: string[];
+    if (laundryId) {
+      await access.laundry(auth, laundryId);
+      laundryIds = [laundryId];
+    } else {
+      const allowed = await access.laundryIds(auth);
+      if (allowed === null) throw new BadRequestError('Indique a lavandaria.');
+      laundryIds = allowed;
+    }
+
+    const { rows, total } = await this.repository.list(laundryIds, filters);
+    return paginate(rows, total, filters.page, filters.limit);
+  }
+
+  async track(phone: string, code?: string) {
+    const result = await this.repository.track(phone, code);
+    if (result.length === 0) throw new NotFoundError('Nenhum pedido encontrado com estes dados.');
+    return result;
   }
 }
