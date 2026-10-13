@@ -67,8 +67,14 @@ export class LaundryService {
     await access.laundry(auth, laundryId);
     await db.transaction(async (tx) => {
       await tx.update(laundries).set({ isDeleted: true, status: 'inactive', updatedAt: new Date() }).where(eq(laundries.id, laundryId));
-      // Operadores ficam livres para serem associados a outra lavandaria
-      await tx.delete(operatorsLaundries).where(eq(operatorsLaundries.laundryId, laundryId));
+      // Operadores desta lavandaria são desativados (deixam de poder entrar) e desassociados
+      const linked = await tx
+        .delete(operatorsLaundries)
+        .where(eq(operatorsLaundries.laundryId, laundryId))
+        .returning({ operatorId: operatorsLaundries.operatorId });
+      if (linked.length > 0) {
+        await tx.update(users).set({ status: 'inactive' }).where(inArray(users.id, linked.map((l) => l.operatorId)));
+      }
     });
   }
 

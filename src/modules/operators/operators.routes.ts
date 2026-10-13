@@ -119,6 +119,10 @@ router.put('/:operatorId', async (req: Request, res: Response) => {
   const operator = await findOperator(req, parse(uuidSchema, req.params.operatorId));
   const { password, ...input } = parse(updateSchema, req.body);
   await assertUserUnique(input.email, input.phone, operator.id);
+  // Reativar ocupa novamente uma vaga do plano
+  if (input.status === 'active' && operator.status !== 'active') {
+    await subscriptions.assertWithinLimit(operator.adminId, 'operators');
+  }
 
   await db
     .update(users)

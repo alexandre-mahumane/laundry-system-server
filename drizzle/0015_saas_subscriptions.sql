@@ -58,7 +58,9 @@ CREATE TABLE "subscriptions" (
 	CONSTRAINT "subscriptions_admin_id_unique" UNIQUE("admin_id")
 );
 --> statement-breakpoint
-ALTER TABLE "clients" DROP CONSTRAINT "clients_email_unique";--> statement-breakpoint
+ALTER TABLE "clients" DROP CONSTRAINT IF EXISTS "clients_email_unique";--> statement-breakpoint
+-- O mesmo cliente pode usar várias lavandarias: o telefone só é único dentro de cada lavandaria (validado na API)
+ALTER TABLE "clients" DROP CONSTRAINT IF EXISTS "clients_phone_unique";--> statement-breakpoint
 ALTER TABLE "clients" ALTER COLUMN "created_at" SET DATA TYPE timestamp with time zone USING "created_at" AT TIME ZONE 'UTC';--> statement-breakpoint
 ALTER TABLE "clients" ALTER COLUMN "created_at" SET DEFAULT now();--> statement-breakpoint
 UPDATE "clients" SET "created_at" = now() WHERE "created_at" IS NULL;--> statement-breakpoint
@@ -105,33 +107,33 @@ UPDATE "users" SET "status" = 'active' WHERE "status" IS NULL;--> statement-brea
 ALTER TABLE "users" ALTER COLUMN "status" SET NOT NULL;--> statement-breakpoint
 UPDATE "users" SET "admin_type" = 'none' WHERE "admin_type" IS NULL;--> statement-breakpoint
 ALTER TABLE "users" ALTER COLUMN "admin_type" SET NOT NULL;--> statement-breakpoint
-ALTER TABLE "laundry" ADD COLUMN "order_seq" integer DEFAULT 999 NOT NULL;--> statement-breakpoint
-ALTER TABLE "laundry_service" ADD COLUMN "is_active" boolean DEFAULT true NOT NULL;--> statement-breakpoint
-ALTER TABLE "order_service" ADD COLUMN "total" numeric(10, 2);--> statement-breakpoint
+ALTER TABLE "laundry" ADD COLUMN IF NOT EXISTS "order_seq" integer DEFAULT 999 NOT NULL;--> statement-breakpoint
+ALTER TABLE "laundry_service" ADD COLUMN IF NOT EXISTS "is_active" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "order_service" ADD COLUMN IF NOT EXISTS "total" numeric(10, 2);--> statement-breakpoint
 UPDATE "order_service" SET "quantity" = 1 WHERE "quantity" IS NULL OR "quantity" <= 0;--> statement-breakpoint
 UPDATE "order_service" os SET "price" = ls."price" FROM "laundry_service" ls WHERE ls."id" = os."service_id" AND os."price" IS NULL;--> statement-breakpoint
 UPDATE "order_service" SET "total" = "price", "price" = ROUND("price" / "quantity", 2);--> statement-breakpoint
 ALTER TABLE "order_service" ALTER COLUMN "total" SET NOT NULL;--> statement-breakpoint
-ALTER TABLE "orders" ADD COLUMN "paid_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "orders" ADD COLUMN "ready_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "orders" ADD COLUMN "delivered_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "orders" ADD COLUMN "cancelled_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "created_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "paid_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "ready_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "delivered_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "cancelled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_subscription_id_subscriptions_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."subscriptions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_plan_id_subscription_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."subscription_plans"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_admin_id_users_id_fk" FOREIGN KEY ("admin_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_plan_id_subscription_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."subscription_plans"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clients" ADD CONSTRAINT "clients_laundry_id_laundry_id_fk" FOREIGN KEY ("laundry_id") REFERENCES "public"."laundry"("id") ON DELETE no action ON UPDATE no action NOT VALID;--> statement-breakpoint
-ALTER TABLE "laundry" ADD CONSTRAINT "laundry_admin_id_users_id_fk" FOREIGN KEY ("admin_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action NOT VALID;--> statement-breakpoint
-CREATE INDEX "clients_laundry_phone_idx" ON "clients" USING btree ("laundry_id","phone");--> statement-breakpoint
-CREATE INDEX "laundry_service_laundry_idx" ON "laundry_service" USING btree ("laundry_id");--> statement-breakpoint
-CREATE INDEX "order_service_order_idx" ON "order_service" USING btree ("order_id");--> statement-breakpoint
-CREATE INDEX "orders_laundry_date_idx" ON "orders" USING btree ("laundry_id","order_date");--> statement-breakpoint
-CREATE INDEX "orders_laundry_paid_idx" ON "orders" USING btree ("laundry_id","paid_at");--> statement-breakpoint
-CREATE INDEX "orders_client_idx" ON "orders" USING btree ("client_id");--> statement-breakpoint
-ALTER TABLE "sms_allocation" ADD CONSTRAINT "sms_allocation_company_id_unique" UNIQUE("company_id");--> statement-breakpoint
-ALTER TABLE "sms_wallet_customer" ADD CONSTRAINT "sms_wallet_customer_admin_id_unique" UNIQUE("admin_id");--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clients" ADD CONSTRAINT "clients_laundry_id_laundry_id_fk" FOREIGN KEY ("laundry_id") REFERENCES "public"."laundry"("id") ON DELETE no action ON UPDATE no action NOT VALID; EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "laundry" ADD CONSTRAINT "laundry_admin_id_users_id_fk" FOREIGN KEY ("admin_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action NOT VALID; EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "clients_laundry_phone_idx" ON "clients" USING btree ("laundry_id","phone");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "laundry_service_laundry_idx" ON "laundry_service" USING btree ("laundry_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "order_service_order_idx" ON "order_service" USING btree ("order_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "orders_laundry_date_idx" ON "orders" USING btree ("laundry_id","order_date");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "orders_laundry_paid_idx" ON "orders" USING btree ("laundry_id","paid_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "orders_client_idx" ON "orders" USING btree ("client_id");--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "sms_allocation" ADD CONSTRAINT "sms_allocation_company_id_unique" UNIQUE("company_id"); EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "sms_wallet_customer" ADD CONSTRAINT "sms_wallet_customer_admin_id_unique" UNIQUE("admin_id"); EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;--> statement-breakpoint
 -- ===== Preenchimento de dados existentes =====
 UPDATE "orders" SET "paid_at" = "updated_at" WHERE "payment_status" = 'paid' AND "paid_at" IS NULL;--> statement-breakpoint
 UPDATE "orders" SET "ready_at" = "updated_at" WHERE "status" IN ('ready', 'delivered') AND "ready_at" IS NULL;--> statement-breakpoint

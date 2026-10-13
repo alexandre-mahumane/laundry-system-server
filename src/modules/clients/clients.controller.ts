@@ -28,7 +28,7 @@ const clientWithStats = {
   totalOrders: sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} <> 'cancelled')::int`,
   totalSpent: sql<number>`COALESCE(SUM(${orders.value}) FILTER (WHERE ${orders.status} <> 'cancelled'), 0)::float`,
   outstanding: sql<number>`COALESCE(SUM(${orders.value}) FILTER (WHERE ${orders.status} <> 'cancelled' AND ${orders.paymentStatus} = 'not_paid'), 0)::float`,
-  lastOrderAt: sql<string | null>`MAX(${orders.orderDate})`,
+  lastOrderAt: sql<string | null>`to_char((MAX(${orders.orderDate})) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
 };
 
 async function assertPhoneFree(laundryId: string, phone: string, exceptId?: string) {

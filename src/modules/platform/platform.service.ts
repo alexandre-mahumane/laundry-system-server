@@ -112,7 +112,7 @@ export class PlatformService {
         },
         laundries: sql<number>`(SELECT COUNT(*)::int FROM laundry l WHERE l.admin_id = "users"."id" AND l.is_deleted = false)`,
         laundryNames: sql<string[]>`COALESCE((SELECT array_agg(l.name ORDER BY l.name) FROM laundry l WHERE l.admin_id = "users"."id" AND l.is_deleted = false), '{}')`,
-        lastOrderAt: sql<string | null>`(SELECT MAX(o.order_date) FROM orders o JOIN laundry l ON l.id = o.laundry_id WHERE l.admin_id = "users"."id")`,
+        lastOrderAt: sql<string | null>`to_char((SELECT MAX(o.order_date) FROM orders o JOIN laundry l ON l.id = o.laundry_id WHERE l.admin_id = "users"."id") AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       })
       .from(users)
       .leftJoin(subscriptions, eq(subscriptions.adminId, users.id))

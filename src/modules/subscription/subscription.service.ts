@@ -7,6 +7,7 @@ import {
   subscriptionPayments,
   subscriptionPlans,
   subscriptions,
+  users,
 } from '../../db/schemasPath';
 import { env } from '../../config/env';
 import { addMonths } from '../../helpers/dates';
@@ -91,7 +92,9 @@ export class SubscriptionService {
       .select({ total: count() })
       .from(operatorsLaundries)
       .innerJoin(laundries, eq(laundries.id, operatorsLaundries.laundryId))
-      .where(and(eq(laundries.adminId, adminId), eq(laundries.isDeleted, false)));
+      .innerJoin(users, eq(users.id, operatorsLaundries.operatorId))
+      // Operadores desativados não ocupam vaga do plano
+      .where(and(eq(laundries.adminId, adminId), eq(laundries.isDeleted, false), eq(users.status, 'active')));
 
     return { laundries: laundryUsage.total, operators: operatorUsage.total };
   }

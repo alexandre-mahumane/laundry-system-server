@@ -107,7 +107,7 @@ export class AnalyticsRepository {
       SELECT c.id, c.name, c.phone, l.name AS laundry_name,
         COUNT(o.id)::int AS orders,
         SUM(o.value)::float AS spent,
-        MAX(o.order_date) AS last_order_at
+        to_char((MAX(o.order_date)) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_order_at
       FROM orders o
       JOIN clients c ON c.id = o.client_id
       JOIN laundry l ON l.id = o.laundry_id

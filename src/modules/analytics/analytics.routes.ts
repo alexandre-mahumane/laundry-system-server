@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authenticate, authorize, requireActiveSubscription } from '../../middleware/auth.middleware';
 import { addToDateString } from '../../helpers/dates';
 import { BadRequestError } from '../../helpers/errors';
+import { formatMzn } from '../../helpers/money';
 import { parse } from '../../helpers/validation';
 import { access } from '../access/access.service';
 import { AnalyticsRepository } from './analytics.repository';
@@ -119,7 +120,7 @@ router.get('/alerts', async (req: Request, res: Response) => {
       alerts.push({ ...base, type: 'info', title: 'Roupa por levantar', message: `${h.ready_not_collected} pedido(s) prontos há mais de 7 dias sem levantamento.` });
     }
     if (h.old_outstanding > 0) {
-      alerts.push({ ...base, type: 'warning', title: 'Entregues sem pagamento', message: `Há pedidos entregues por pagar no valor de ${h.old_outstanding.toFixed(2)} MT.` });
+      alerts.push({ ...base, type: 'warning', title: 'Entregues sem pagamento', message: `Há pedidos entregues por pagar no valor de ${formatMzn(h.old_outstanding)}.` });
     }
     if (h.orders_previous_7_days >= 5 && h.orders_last_7_days < h.orders_previous_7_days * 0.5) {
       alerts.push({
