@@ -167,7 +167,7 @@ export class OrdersRepository {
   }
 
   /** Acompanhamento público: só dados mínimos, procurados por telefone (+ código opcional). */
-  async track(phone: string, code?: string) {
+  async track(phone: string, code?: string, laundryId?: string) {
     const rows = await db
       .select({
         id: orders.id,
@@ -189,6 +189,7 @@ export class OrdersRepository {
         and(
           eq(clients.phone, phone),
           eq(laundries.isDeleted, false),
+          laundryId ? eq(orders.laundryId, laundryId) : undefined,
           code ? sql`UPPER(${orders.orderNumber}) = UPPER(${code})` : sql`${orders.orderDate} > now() - interval '90 days'`,
         ),
       )

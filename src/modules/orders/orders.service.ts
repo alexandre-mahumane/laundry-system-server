@@ -330,8 +330,8 @@ export class OrdersService {
     return paginate(rows, total, filters.page, filters.limit);
   }
 
-  async track(phone: string, code?: string) {
-    const result = await this.repository.track(phone, code);
+  async track(phone: string, code?: string, laundryId?: string) {
+    const result = await this.repository.track(phone, code, laundryId);
     if (result.length === 0) throw new NotFoundError('Nenhum pedido encontrado com estes dados.');
     return result;
   }

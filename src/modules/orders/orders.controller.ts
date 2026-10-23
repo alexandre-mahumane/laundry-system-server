@@ -50,7 +50,7 @@ export const ordersController = {
   },
 
   async track(req: Request, res: Response) {
-    const { phone, code } = parse(trackOrderSchema, req.query);
-    res.json(await service.track(phone, code));
+    const { phone, code, laundryId } = parse(trackOrderSchema, req.query);
+    res.json(await service.track(phone, code, laundryId));
   },
 };

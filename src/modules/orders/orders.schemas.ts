@@ -82,6 +82,7 @@ export const listOrdersSchema = paginationSchema.extend({
 export const trackOrderSchema = z.object({
   phone: phoneSchema,
   code: z.string().trim().max(30).optional(),
+  laundryId: z.string().uuid().optional(),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
