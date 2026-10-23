@@ -21,12 +21,41 @@ Um cron diário (08:00, Maputo) marca subscrições expiradas e envia SMS de avi
 
 ## Desenvolvimento
 
+### Arranque rápido (Postgres + API em Docker)
+
 ```bash
-cp .env.example .env          # preencher DATABASE_URL e JWT_SECRET
+cp .env.example .env          # preencher JWT_SECRET (gerar com o comando abaixo)
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+docker compose up -d --build  # Postgres em localhost:5433 + API em localhost:4000
+docker compose logs -f api    # as migrações são aplicadas no arranque
+
+curl http://localhost:4000/api/v1/health   # {"status":"ok"}
+
+# Dados de demonstração (contas staff@demo.mz, rede@demo.mz, lavamais@demo.mz,
+# operador@demo.mz — senha demo1234). Corre no host, contra o Postgres do Docker:
+npm install && npm run seed:demo
+```
+
+O serviço `api` usa `DATABASE_URL` com o host `postgres` (rede interna do Compose); fora do Docker,
+o `.env` deve apontar para `localhost:5433`.
+
+### Sem Docker para a API
+
+```bash
+cp .env.example .env          # DATABASE_URL=postgresql://laundry:laundry@localhost:5433/laundry
 npm install
 npm run db:migrate            # aplica migrações
 STAFF_EMAIL=eu@exemplo.co.mz STAFF_PHONE=840000000 STAFF_PASSWORD='senha-forte' npm run create-staff
 npm run dev                   # http://localhost:4000/api/v1
+```
+
+### Frontend
+
+```bash
+cd ../laundry-front
+npm install
+npm run dev                   # http://localhost:5173 (lê .env.development.local → API em localhost:4000)
 ```
 
 Dados de demonstração (só em desenvolvimento): `npm run seed:demo` (contas `staff@demo.mz`, `rede@demo.mz`, `lavamais@demo.mz`, `operador@demo.mz`, senha `demo1234`).
