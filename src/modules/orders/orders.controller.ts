@@ -56,8 +56,24 @@ export const ordersController = {
     res.json(await service.track(phone, code, laundryId));
   },
 
-  /** GET /public/track-by-token?t=<token> — resolve um QR code de talão */
+  /** GET /public/track-by-token?o=<base64url_orderId> — resolve um QR code de talão */
   async trackByToken(req: Request, res: Response) {
+    const rawO = String(req.query.o ?? '');
+    if (rawO) {
+      let orderId: string;
+      try {
+        orderId = Buffer.from(rawO, 'base64url').toString('utf8');
+      } catch {
+        throw new BadRequestError('Token inválido.');
+      }
+      // UUID v4: 8-4-4-4-12 hex chars
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) {
+        throw new BadRequestError('Token inválido.');
+      }
+      res.json(await service.trackById(orderId));
+      return;
+    }
+    // Compatibilidade com tokens HMAC anteriores (?t=)
     const token = String(req.query.t ?? '');
     const orderId = verifyOrderToken(token);
     if (!orderId) throw new BadRequestError('Token inválido ou expirado.');
