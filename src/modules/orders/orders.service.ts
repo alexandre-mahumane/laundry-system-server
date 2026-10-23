@@ -335,4 +335,10 @@ export class OrdersService {
     if (result.length === 0) throw new NotFoundError('Nenhum pedido encontrado com estes dados.');
     return result;
   }
+
+  async trackById(orderId: string) {
+    const result = await this.repository.trackById(orderId);
+    if (!result) throw new NotFoundError('Pedido não encontrado.');
+    return result;
+  }
 }

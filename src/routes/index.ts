@@ -21,8 +21,9 @@ api.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Público: o cliente final acompanha o pedido com o telefone (+ código opcional)
+// Público: o cliente final acompanha o pedido
 api.get('/public/track', rateLimit({ windowMs: 60_000, max: 20 }), ordersController.track);
+api.get('/public/track-by-token', rateLimit({ windowMs: 60_000, max: 30 }), ordersController.trackByToken);
 
 api.use('/auth', authRoutes);
 api.use('/subscription', subscriptionRoutes);

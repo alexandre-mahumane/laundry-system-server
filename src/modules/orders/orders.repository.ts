@@ -166,7 +166,7 @@ export class OrdersRepository {
     return map;
   }
 
-  /** Acompanhamento público: só dados mínimos, procurados por telefone (+ código opcional). */
+  /** Acompanhamento público: dados mínimos por telefone (+ código + lavandaria opcionais). */
   async track(phone: string, code?: string, laundryId?: string) {
     const rows = await db
       .select({
@@ -201,5 +201,50 @@ export class OrdersRepository {
       ...row,
       services: (items.get(id) ?? []).map((item) => ({ name: item.name, quantity: item.quantity })),
     }));
+  }
+
+  /** Acompanhamento por token QR: dados completos para um pedido específico. */
+  async trackById(orderId: string) {
+    const op = alias(users, 'op');
+    const rows = await db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        value: orders.value,
+        paidAmount: orders.paidAmount,
+        balance: sql<number>`${orders.value} - ${orders.paidAmount}`,
+        description: orders.description,
+        dueDate: orders.dueDate,
+        pieceCount: orders.pieceCount,
+        orderDate: orders.orderDate,
+        readyAt: orders.readyAt,
+        deliveredAt: orders.deliveredAt,
+        cancelledAt: orders.cancelledAt,
+        client: { name: clients.name, phone: clients.phone },
+        laundry: { name: laundries.name, phone: laundries.phone, location: laundries.location, email: laundries.email },
+        operator: { name: op.username },
+      })
+      .from(orders)
+      .innerJoin(clients, eq(clients.id, orders.clientId))
+      .innerJoin(laundries, eq(laundries.id, orders.laundryId))
+      .leftJoin(op, eq(op.id, orders.operatorId))
+      .where(and(eq(orders.id, orderId), eq(laundries.isDeleted, false)))
+      .limit(1);
+
+    if (rows.length === 0) return null;
+    const { id, ...row } = rows[0];
+    const items = await this.itemsFor([id]);
+    return {
+      ...row,
+      services: (items.get(id) ?? []).map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: item.total,
+        description: item.description,
+      })),
+    };
   }
 }

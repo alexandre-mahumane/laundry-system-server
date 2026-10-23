@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { parse, uuidSchema } from '../../helpers/validation';
+import { createOrderToken, verifyOrderToken } from '../../helpers/qr-token';
+import { BadRequestError } from '../../helpers/errors';
 import { createOrderSchema, invoiceInputSchema, listOrdersSchema, paymentInputSchema, trackOrderSchema, updateOrderSchema } from './orders.schemas';
 import { OrdersService } from './orders.service';
 
@@ -52,5 +54,21 @@ export const ordersController = {
   async track(req: Request, res: Response) {
     const { phone, code, laundryId } = parse(trackOrderSchema, req.query);
     res.json(await service.track(phone, code, laundryId));
+  },
+
+  /** GET /public/track-by-token?t=<token> — resolve um QR code de talão */
+  async trackByToken(req: Request, res: Response) {
+    const token = String(req.query.t ?? '');
+    const orderId = verifyOrderToken(token);
+    if (!orderId) throw new BadRequestError('Token inválido ou expirado.');
+    res.json(await service.trackById(orderId));
+  },
+
+  /** GET /order/:orderId/qr-token — gera o token para o QR do talão (requer autenticação) */
+  async getQrToken(req: Request, res: Response) {
+    const orderId = parse(uuidSchema, req.params.orderId);
+    // Verifica que o pedido existe e pertence ao utilizador (reutiliza o get existente)
+    await service.get(req.auth, orderId);
+    res.json({ token: createOrderToken(orderId) });
   },
 };

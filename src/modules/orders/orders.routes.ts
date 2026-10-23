@@ -9,6 +9,7 @@ router.get('/', ordersController.list);
 router.get('/laundry/:laundryId', ordersController.listByLaundry);
 router.post('/laundry/:laundryId', ordersController.create);
 router.get('/:orderId', ordersController.get);
+router.get('/:orderId/qr-token', ordersController.getQrToken);
 router.put('/:orderId', ordersController.update);
 router.post('/:orderId/payments', ordersController.addPayment);
 router.delete('/:orderId/payments/:paymentId', ordersController.voidPayment);
