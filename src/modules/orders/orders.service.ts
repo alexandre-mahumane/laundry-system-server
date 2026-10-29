@@ -138,6 +138,7 @@ export class OrdersService {
     });
 
     void notifications.orderCreated(order);
+    if (order.paymentStatus === 'paid') void notifications.orderPaid(order);
     return this.repository.findDetailed(order.id);
   }
 
@@ -195,13 +196,15 @@ export class OrdersService {
     });
 
     if (input.status === 'ready' && current.status !== 'ready') void notifications.orderReady(updated);
+    if (updated.paymentStatus === 'paid' && current.paymentStatus !== 'paid') void notifications.orderPaid(updated);
     return this.repository.findDetailed(orderId);
   }
 
   async addPayment(auth: AuthUser, orderId: string, input: PaymentInput) {
     const current = await access.order(auth, orderId);
     if (current.status === 'cancelled') throw new BadRequestError('Não pode receber pagamentos de um pedido cancelado.');
-    await db.transaction((tx) => this.addPaymentTx(tx, auth, current, input));
+    const updated = await db.transaction((tx) => this.addPaymentTx(tx, auth, current, input));
+    if (updated.paymentStatus === 'paid' && current.paymentStatus !== 'paid') void notifications.orderPaid(updated);
     return this.repository.findDetailed(orderId);
   }
 

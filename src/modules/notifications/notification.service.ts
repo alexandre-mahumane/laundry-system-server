@@ -3,6 +3,7 @@ import { db } from '../../db/connection';
 import { clients, laundries, orders, smsAllocation, smsWalletCustomer } from '../../db/schemasPath';
 import { formatMzn } from '../../helpers/money';
 import { sendEmail, sendSms } from './providers';
+import { sendPushToUser } from './push.service';
 
 type Order = typeof orders.$inferSelect;
 
@@ -26,6 +27,23 @@ export class NotificationService {
       );
     } catch (error) {
       console.error('[notificação] pedido criado:', error);
+    }
+  }
+
+  /** Push ao admin da lavandaria quando o pedido fica totalmente pago. */
+  async orderPaid(order: Order) {
+    try {
+      const context = await this.loadContext(order);
+      if (!context) return;
+      const { client, laundry } = context;
+      await sendPushToUser(laundry.adminId, {
+        title: 'Pedido pago',
+        body: `${order.orderNumber} · ${client.name} · ${formatMzn(order.value)}`,
+        url: `/pedidos?pedido=${order.id}`,
+        tag: `order-paid-${order.id}`,
+      });
+    } catch (error) {
+      console.error('[notificação] pedido pago (push):', error);
     }
   }
 
