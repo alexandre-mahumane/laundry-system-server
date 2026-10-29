@@ -59,6 +59,13 @@ export const smsCreditSchema = z.object({
   amount: z.coerce.number().int().refine((v) => v !== 0, 'A quantidade não pode ser zero.'),
 });
 
+export const smsPackSchema = z.object({
+  name: z.string().trim().min(2, 'Indique o nome do pacote.').max(100),
+  quantity: z.coerce.number().int().min(1, 'O pacote tem de incluir pelo menos 1 SMS.').max(100_000),
+  price: moneySchema,
+  isActive: z.boolean().optional(),
+});
+
 export const listTenantsSchema = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),
   status: z.enum(['trial', 'active', 'grace', 'expired', 'cancelled']).optional(),

@@ -120,6 +120,13 @@
       "when": 1791885326362,
       "tag": "0016_operations_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793262618845,
+      "tag": "0017_sms_packs",
+      "breakpoints": true
     }
   ]
 }

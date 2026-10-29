@@ -226,8 +226,11 @@ Definições:
 
 ## SMS (admin)
 
-| GET | `/sms/wallet` | `{ balance, allocations: [{ laundryId, laundryName, smsServiceEnabled, allocated, consumed, available }] }` |
+| GET | `/sms/wallet` | `{ balance, planSmsPerMonth, packs: [{ id, name, quantity, price }], purchases: [{ id, packName, quantity, amount, method, reference, createdAt }], allocations: [{ laundryId, laundryName, smsServiceEnabled, allocated, consumed, available }] }` |
 |---|---|---|
+| POST | `/sms/purchases` | `{ packId, method, reference? }` — compra um pacote ativo e credita a quantidade na carteira (os SMS do plano, creditados na renovação, usam a mesma carteira). `reference` é obrigatória excepto em `cash`. Devolve a carteira. |
 | POST | `/sms/distribute` | `{ laundryId, amount }` (negativo devolve à carteira) → igual a `/sms/wallet` |
 
 Os SMS são descontados da alocação da lavandaria e, se não houver, diretamente da carteira.
+
+Pacotes à venda (staff): `GET/POST /platform/sms-packs`, `PUT /platform/sms-packs/:packId` com `{ name, quantity, price, isActive? }`.

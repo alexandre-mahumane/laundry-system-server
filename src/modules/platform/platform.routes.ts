@@ -8,10 +8,12 @@ import {
   paymentSchema,
   planSchema,
   smsCreditSchema,
+  smsPackSchema,
   updateSubscriptionSchema,
   updateTenantSchema,
 } from './platform.schemas';
 import { PlatformService } from './platform.service';
+import { listPacks, savePack } from '../sms/sms.service';
 
 const platform = new PlatformService();
 const subscriptions = new SubscriptionService();
@@ -55,6 +57,18 @@ router.post('/tenants/:adminId/payments', async (req: Request, res: Response) =>
 router.post('/tenants/:adminId/sms', async (req: Request, res: Response) => {
   const { amount } = parse(smsCreditSchema, req.body);
   res.json(await platform.creditSms(parse(uuidSchema, req.params.adminId), amount));
+});
+
+router.get('/sms-packs', async (_req: Request, res: Response) => {
+  res.json(await listPacks(false));
+});
+
+router.post('/sms-packs', async (req: Request, res: Response) => {
+  res.status(201).json(await savePack(undefined, parse(smsPackSchema, req.body)));
+});
+
+router.put('/sms-packs/:packId', async (req: Request, res: Response) => {
+  res.json(await savePack(parse(uuidSchema, req.params.packId), parse(smsPackSchema.partial(), req.body)));
 });
 
 router.get('/payments', async (_req: Request, res: Response) => {

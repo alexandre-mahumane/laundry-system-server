@@ -44,7 +44,7 @@ before(async () => {
   const { users } = await import('../src/db/schemasPath');
   const { createApp } = await import('../src/app');
 
-  await db.execute(sql`TRUNCATE password_resets, order_events, order_payments, invoices, expenses, cash_closings, subscription_payments, subscriptions, sms_allocation, sms_wallet_customer, order_service, orders, clients, laundry_service, operators_laundries, laundry, users CASCADE`);
+  await db.execute(sql`TRUNCATE password_resets, order_events, order_payments, invoices, expenses, cash_closings, subscription_payments, subscriptions, sms_purchases, sms_allocation, sms_wallet_customer, order_service, orders, clients, laundry_service, operators_laundries, laundry, users CASCADE`);
   await db.insert(users).values({
     username: 'Staff', email: 'staff@test.mz', phone: '800000000', role: 'staff', adminType: 'none',
     password: await bcrypt.hash('staff-pass-123', 10),
@@ -416,6 +416,20 @@ describe('expiração da subscrição', () => {
     const overview = await call('GET', '/platform/overview', ctx.staff);
     assert.equal(overview.status, 200);
     assert.equal(overview.body.tenants.active, 1);
+  });
+
+  test('compra de pacote de SMS soma ao saldo, sem substituir os do plano', async () => {
+    const before = await call('GET', '/sms/wallet', ctx.admin);
+    assert.equal(before.status, 200);
+    const pack = before.body.packs[0];
+    assert.ok(pack, 'devem existir pacotes de SMS à venda');
+    const missingRef = await call('POST', '/sms/purchases', ctx.admin, { packId: pack.id, method: 'mpesa' });
+    assert.equal(missingRef.status, 400);
+    const bought = await call('POST', '/sms/purchases', ctx.admin, { packId: pack.id, method: 'mpesa', reference: 'MP-SMS-1' });
+    assert.equal(bought.status, 201, JSON.stringify(bought.body));
+    assert.equal(bought.body.balance, before.body.balance + pack.quantity);
+    assert.equal(bought.body.purchases[0].quantity, pack.quantity);
+    assert.equal(bought.body.purchases[0].reference, 'MP-SMS-1');
   });
 
   test('distribuição de SMS não deixa saldo negativo', async () => {
