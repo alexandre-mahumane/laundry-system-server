@@ -70,6 +70,9 @@ export const subscriptionPayments = pgTable('subscription_payments', {
     .notNull(),
   // Nº do recibo emitido ao cliente (REC-2026-0001)
   receiptNumber: varchar('receipt_number', { length: 30 }).unique(),
+  // Nº da fatura emitida ao cliente (FT-2026-0001) e taxa de IVA aplicada (preço com IVA incluído)
+  invoiceNumber: varchar('invoice_number', { length: 30 }).unique(),
+  vatRate: numeric('vat_rate', { mode: 'number', precision: 5, scale: 2 }).default(0).notNull(),
   amount: numeric('amount', { mode: 'number', precision: 10, scale: 2 }).notNull(),
   months: integer('months').notNull(),
   method: paymentMethodEnum('method').notNull(),
@@ -77,6 +80,25 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   notes: text('notes'),
   periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
   periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Cotações emitidas antes do pagamento (COT-2026-0001). Não alteram a subscrição.
+export const subscriptionQuotes = pgTable('subscription_quotes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  number: varchar('number', { length: 30 }).unique().notNull(),
+  adminId: uuid('admin_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  planId: uuid('plan_id')
+    .references(() => subscriptionPlans.id)
+    .notNull(),
+  months: integer('months').notNull(),
+  amount: numeric('amount', { mode: 'number', precision: 10, scale: 2 }).notNull(),
+  vatRate: numeric('vat_rate', { mode: 'number', precision: 5, scale: 2 }).default(0).notNull(),
+  validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
+  notes: text('notes'),
   createdBy: uuid('created_by').references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

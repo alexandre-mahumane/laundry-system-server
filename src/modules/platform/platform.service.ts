@@ -21,14 +21,11 @@ import { createTenantSchema, listTenantsSchema, planSchema, updateTenantSchema }
 const laundryService = new LaundryService();
 const subscriptionService = new SubscriptionService();
 
-const GRACE = sql.raw(`interval '${env.SUBSCRIPTION_GRACE_DAYS} days'`);
-
 /** Estado efetivo calculado em SQL (igual a SubscriptionService.computeState). */
 const effectiveStatus = sql<string>`CASE
   WHEN ${subscriptions.id} IS NULL THEN 'none'
   WHEN ${subscriptions.status} = 'cancelled' THEN 'cancelled'
   WHEN now() < ${subscriptions.expiresAt} THEN ${subscriptions.status}::text
-  WHEN now() < ${subscriptions.expiresAt} + ${GRACE} THEN 'grace'
   ELSE 'expired' END`;
 
 export class PlatformService {
@@ -38,13 +35,12 @@ export class PlatformService {
         total: sql<number>`COUNT(*)::int`,
         trial: sql<number>`COUNT(*) FILTER (WHERE ${effectiveStatus} = 'trial')::int`,
         active: sql<number>`COUNT(*) FILTER (WHERE ${effectiveStatus} = 'active')::int`,
-        grace: sql<number>`COUNT(*) FILTER (WHERE ${effectiveStatus} = 'grace')::int`,
         expired: sql<number>`COUNT(*) FILTER (WHERE ${effectiveStatus} IN ('expired', 'none'))::int`,
         cancelled: sql<number>`COUNT(*) FILTER (WHERE ${effectiveStatus} = 'cancelled')::int`,
         expiringIn7Days: sql<number>`COUNT(*) FILTER (WHERE ${subscriptions.status} <> 'cancelled' AND ${subscriptions.expiresAt} BETWEEN now() AND now() + interval '7 days')::int`,
         newThisMonth: sql<number>`COUNT(*) FILTER (WHERE ${users.createdAt} >= date_trunc('month', now() AT TIME ZONE 'Africa/Maputo') AT TIME ZONE 'Africa/Maputo')::int`,
         // Receita recorrente mensal: preço mensal dos planos pagos e válidos
-        mrr: sql<number>`COALESCE(SUM(${subscriptionPlans.monthlyPrice}) FILTER (WHERE ${effectiveStatus} IN ('active', 'grace')), 0)::float`,
+        mrr: sql<number>`COALESCE(SUM(${subscriptionPlans.monthlyPrice}) FILTER (WHERE ${effectiveStatus} = 'active'), 0)::float`,
       })
       .from(users)
       .leftJoin(subscriptions, eq(subscriptions.adminId, users.id))

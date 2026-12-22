@@ -15,8 +15,6 @@ const envSchema = z.object({
   // Lista separada por vírgulas. Vazio = aceita qualquer origem (apenas para desenvolvimento).
   CORS_ORIGINS: z.string().default(''),
 
-  // Dias de tolerância depois da subscrição expirar antes de bloquear operações.
-  SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).default(3),
   // Dias de teste dados a um novo cliente quando não é indicado plano pago.
   SUBSCRIPTION_TRIAL_DAYS: z.coerce.number().int().min(0).default(14),
 
@@ -32,6 +30,10 @@ const envSchema = z.object({
   PLATFORM_PHONE: z.string().default(''),
   PLATFORM_EMAIL: z.string().default(''),
   PLATFORM_ADDRESS: z.string().default('Maputo, Moçambique'),
+  // IVA (%) incluído no preço das subscrições, mostrado nas faturas e cotações. 0 = isento.
+  PLATFORM_VAT_RATE: z.coerce.number().min(0).max(100).default(16),
+  // Dias de validade de uma cotação.
+  QUOTE_VALID_DAYS: z.coerce.number().int().min(1).default(15),
   // URL do frontend (links nos SMS/emails)
   APP_URL: z.string().default('http://localhost:5173'),
 

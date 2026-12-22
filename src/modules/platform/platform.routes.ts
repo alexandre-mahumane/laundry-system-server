@@ -7,6 +7,7 @@ import {
   listTenantsSchema,
   paymentSchema,
   planSchema,
+  quoteSchema,
   smsCreditSchema,
   updateSubscriptionSchema,
   updateTenantSchema,
@@ -50,6 +51,15 @@ router.post('/tenants/:adminId/payments', async (req: Request, res: Response) =>
   const adminId = parse(uuidSchema, req.params.adminId);
   const result = await subscriptions.registerPayment(req.auth.id, adminId, parse(paymentSchema, req.body));
   res.status(201).json(result);
+});
+
+router.post('/tenants/:adminId/quotes', async (req: Request, res: Response) => {
+  const adminId = parse(uuidSchema, req.params.adminId);
+  res.status(201).json(await subscriptions.createQuote(req.auth.id, adminId, parse(quoteSchema, req.body)));
+});
+
+router.get('/quotes/:quoteId', async (req: Request, res: Response) => {
+  res.json(await subscriptions.getQuote(parse(uuidSchema, req.params.quoteId)));
 });
 
 router.post('/tenants/:adminId/sms', async (req: Request, res: Response) => {

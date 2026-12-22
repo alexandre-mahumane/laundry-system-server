@@ -408,6 +408,8 @@ describe('expiração da subscrição', () => {
     assert.equal(receipt.status, 200);
     assert.equal(receipt.body.client.name, 'Maria Sitoe');
     assert.equal(receipt.body.months, 3);
+    assert.match(receipt.body.invoiceNumber, /^FT-\d{4}-\d{4}$/);
+    assert.ok(Math.abs(receipt.body.subtotal + receipt.body.vat - receipt.body.amount) < 0.01);
 
     const me = await call('GET', '/subscription/me', ctx.admin);
     assert.equal(me.body.status, 'active');
@@ -416,6 +418,25 @@ describe('expiração da subscrição', () => {
     const overview = await call('GET', '/platform/overview', ctx.staff);
     assert.equal(overview.status, 200);
     assert.equal(overview.body.tenants.active, 1);
+  });
+
+  test('cotação: staff e cliente geram, e o cliente só vê as suas', async () => {
+    const byStaff = await call('POST', `/platform/tenants/${ctx.adminId}/quotes`, ctx.staff, { months: 6 });
+    assert.equal(byStaff.status, 201, JSON.stringify(byStaff.body));
+    assert.match(byStaff.body.number, /^COT-\d{4}-\d{4}$/);
+    assert.equal(byStaff.body.amount, ctx.plan.monthlyPrice * 6);
+    assert.ok(new Date(byStaff.body.validUntil).getTime() > Date.now());
+
+    const byClient = await call('POST', '/subscription/quotes', ctx.admin, { planId: ctx.plan.id, months: 1 });
+    assert.equal(byClient.status, 201, JSON.stringify(byClient.body));
+    assert.notEqual(byClient.body.number, byStaff.body.number);
+
+    const read = await call('GET', `/subscription/quotes/${byStaff.body.id}`, ctx.admin);
+    assert.equal(read.status, 200);
+    assert.equal(read.body.client.name, 'Maria Sitoe');
+
+    const operatorRead = await call('GET', `/subscription/quotes/${byStaff.body.id}`, ctx.operator);
+    assert.equal(operatorRead.status, 403);
   });
 
   test('distribuição de SMS não deixa saldo negativo', async () => {

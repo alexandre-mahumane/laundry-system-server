@@ -6,6 +6,7 @@ import {
   smsWalletCustomer,
   subscriptionPayments,
   subscriptionPlans,
+  subscriptionQuotes,
   subscriptions,
   users,
 } from '../../db/schemasPath';
@@ -15,17 +16,37 @@ import { BadRequestError, NotFoundError, PaymentRequiredError } from '../../help
 
 const DAY_MS = 86_400_000;
 
-export type EffectiveStatus = 'trial' | 'active' | 'grace' | 'expired' | 'cancelled' | 'none';
+export type EffectiveStatus = 'trial' | 'active' | 'expired' | 'cancelled' | 'none';
 
 export interface SubscriptionState {
   subscriptionId: string | null;
   status: EffectiveStatus;
   canWrite: boolean;
   expiresAt: Date | null;
-  graceEndsAt: Date | null;
   /** Dias até expirar (negativo se já expirou). */
   daysLeft: number | null;
   plan: typeof subscriptionPlans.$inferSelect | null;
+}
+
+/** Preço com IVA incluído → base tributável e IVA. */
+function splitVat(total: number, vatRate: number) {
+  const subtotal = Math.round((total / (1 + vatRate / 100)) * 100) / 100;
+  return { subtotal, vat: Math.round((total - subtotal) * 100) / 100 };
+}
+
+const platformInfo = () => ({
+  name: env.PLATFORM_NAME,
+  nuit: env.PLATFORM_NUIT,
+  phone: env.PLATFORM_PHONE,
+  email: env.PLATFORM_EMAIL,
+  address: env.PLATFORM_ADDRESS,
+});
+
+/** Nº sequencial em toda a plataforma: FT-2026-0001. */
+async function nextDocumentNumber(tx: DbClient, prefix: 'REC' | 'FT' | 'COT', sequence: string, now: Date) {
+  const { rows } = await tx.execute(sql`SELECT nextval(${sql.raw(`'${sequence}'`)}) AS n`);
+  const year = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Maputo', year: 'numeric' }).format(now);
+  return `${prefix}-${year}-${String((rows[0] as { n: string }).n).padStart(4, '0')}`;
 }
 
 export type PaymentMethod = (typeof subscriptionPayments.$inferInsert)['method'];
@@ -39,7 +60,7 @@ export class SubscriptionService {
       .where(eq(subscriptions.adminId, adminId));
 
     if (!row) {
-      return { subscriptionId: null, status: 'none', canWrite: false, expiresAt: null, graceEndsAt: null, daysLeft: null, plan: null };
+      return { subscriptionId: null, status: 'none', canWrite: false, expiresAt: null, daysLeft: null, plan: null };
     }
 
     return this.computeState(row.subscription, row.plan);
@@ -51,21 +72,18 @@ export class SubscriptionService {
     now = new Date(),
   ): SubscriptionState {
     const expiresAt = subscription.expiresAt;
-    const graceEndsAt = new Date(expiresAt.getTime() + env.SUBSCRIPTION_GRACE_DAYS * DAY_MS);
     const daysLeft = Math.ceil((expiresAt.getTime() - now.getTime()) / DAY_MS);
 
     let status: EffectiveStatus;
     if (subscription.status === 'cancelled') status = 'cancelled';
     else if (now < expiresAt) status = subscription.status === 'trial' ? 'trial' : 'active';
-    else if (now < graceEndsAt) status = 'grace';
     else status = 'expired';
 
     return {
       subscriptionId: subscription.id,
       status,
-      canWrite: status === 'trial' || status === 'active' || status === 'grace',
+      canWrite: status === 'trial' || status === 'active',
       expiresAt,
-      graceEndsAt,
       daysLeft,
       plan,
     };
@@ -181,14 +199,9 @@ export class SubscriptionService {
     const { payment, plan, client } = row;
     return {
       receiptNumber: payment.receiptNumber,
+      invoiceNumber: payment.invoiceNumber,
       issuedAt: payment.createdAt,
-      platform: {
-        name: env.PLATFORM_NAME,
-        nuit: env.PLATFORM_NUIT,
-        phone: env.PLATFORM_PHONE,
-        email: env.PLATFORM_EMAIL,
-        address: env.PLATFORM_ADDRESS,
-      },
+      platform: platformInfo(),
       client: {
         name: client.username,
         email: client.email,
@@ -199,11 +212,81 @@ export class SubscriptionService {
       plan: { name: plan.name, monthlyPrice: plan.monthlyPrice },
       months: payment.months,
       amount: payment.amount,
+      vatRate: payment.vatRate,
+      ...splitVat(payment.amount, payment.vatRate),
       method: payment.method,
       reference: payment.reference,
       notes: payment.notes,
       periodStart: payment.periodStart,
       periodEnd: payment.periodEnd,
+    };
+  }
+
+  /** Cria uma cotação (valor do plano × meses) para o cliente pagar. Não altera a subscrição. */
+  async createQuote(
+    createdBy: string,
+    adminId: string,
+    input: { planId?: string; months: number; amount?: number; validDays?: number; notes?: string },
+  ) {
+    const [current] = await db.select().from(subscriptions).where(eq(subscriptions.adminId, adminId));
+    if (!current) throw new NotFoundError('Este cliente não tem subscrição.');
+    const plan = await this.getPlan(input.planId ?? current.planId);
+    if (!plan.isActive && plan.id !== current.planId) throw new BadRequestError('Este plano já não está disponível.');
+
+    const now = new Date();
+    const number = await nextDocumentNumber(db, 'COT', 'subscription_quote_seq', now);
+    const [quote] = await db
+      .insert(subscriptionQuotes)
+      .values({
+        number,
+        adminId,
+        planId: plan.id,
+        months: input.months,
+        amount: input.amount ?? plan.monthlyPrice * input.months,
+        vatRate: env.PLATFORM_VAT_RATE,
+        validUntil: new Date(now.getTime() + (input.validDays ?? env.QUOTE_VALID_DAYS) * DAY_MS),
+        notes: input.notes,
+        createdBy,
+      })
+      .returning();
+    return this.getQuote(quote.id);
+  }
+
+  /** Dados da cotação para imprimir. `adminId` restringe ao próprio cliente. */
+  async getQuote(quoteId: string, adminId?: string) {
+    const [row] = await db
+      .select({ quote: subscriptionQuotes, plan: subscriptionPlans, client: users })
+      .from(subscriptionQuotes)
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptionQuotes.planId))
+      .innerJoin(users, eq(users.id, subscriptionQuotes.adminId))
+      .where(eq(subscriptionQuotes.id, quoteId));
+    if (!row || (adminId && row.quote.adminId !== adminId)) throw new NotFoundError('Cotação não encontrada.');
+
+    const clientLaundries = await db
+      .select({ name: laundries.name, nuit: laundries.nuit })
+      .from(laundries)
+      .where(and(eq(laundries.adminId, row.client.id), eq(laundries.isDeleted, false)));
+
+    const { quote, plan, client } = row;
+    return {
+      id: quote.id,
+      number: quote.number,
+      issuedAt: quote.createdAt,
+      validUntil: quote.validUntil,
+      platform: platformInfo(),
+      client: {
+        name: client.username,
+        email: client.email,
+        phone: client.phone,
+        laundries: clientLaundries.map((l) => l.name),
+        nuit: clientLaundries.find((l) => l.nuit)?.nuit ?? null,
+      },
+      plan: { name: plan.name, monthlyPrice: plan.monthlyPrice },
+      months: quote.months,
+      amount: quote.amount,
+      vatRate: quote.vatRate,
+      ...splitVat(quote.amount, quote.vatRate),
+      notes: quote.notes,
     };
   }
 
@@ -255,15 +338,15 @@ export class SubscriptionService {
         .where(eq(subscriptions.id, current.id))
         .returning();
 
-      // Nº de recibo sequencial em toda a plataforma: REC-2026-0001
-      const { rows } = await tx.execute(sql`SELECT nextval('subscription_receipt_seq') AS n`);
-      const year = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Maputo', year: 'numeric' }).format(now);
-      const receiptNumber = `REC-${year}-${String((rows[0] as { n: string }).n).padStart(4, '0')}`;
+      const receiptNumber = await nextDocumentNumber(tx, 'REC', 'subscription_receipt_seq', now);
+      const invoiceNumber = await nextDocumentNumber(tx, 'FT', 'subscription_invoice_seq', now);
 
       const [payment] = await tx
         .insert(subscriptionPayments)
         .values({
           receiptNumber,
+          invoiceNumber,
+          vatRate: env.PLATFORM_VAT_RATE,
           subscriptionId: current.id,
           planId: plan.id,
           amount,
@@ -308,9 +391,9 @@ export class SubscriptionService {
     return updated;
   }
 
-  /** Executado diariamente: marca como expiradas as subscrições cujo período (com tolerância) terminou. */
+  /** Executado diariamente: marca como expiradas as subscrições cujo período terminou. */
   async expireOverdue() {
-    const cutoff = new Date(Date.now() - env.SUBSCRIPTION_GRACE_DAYS * DAY_MS);
+    const cutoff = new Date();
     const expired = await db
       .update(subscriptions)
       .set({ status: 'expired', updatedAt: new Date() })

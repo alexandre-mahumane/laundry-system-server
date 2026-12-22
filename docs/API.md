@@ -44,9 +44,9 @@ type Session = {
   user: { id: string; username: string; role: 'staff' | 'admin' | 'operator'; adminType: 'single' | 'multi' | 'none' };
   laundries: Laundry[];               // vazio para staff; 1 para operador
   subscription: null | {              // null para staff
-    status: 'trial' | 'active' | 'grace' | 'expired' | 'cancelled' | 'none';
+    status: 'trial' | 'active' | 'expired' | 'cancelled' | 'none';
     canWrite: boolean;                // false => esconder/desativar ações de escrita
-    expiresAt: string; graceEndsAt: string; daysLeft: number;
+    expiresAt: string; daysLeft: number;
     plan: { id, name, maxLaundries, maxOperators };
   };
 };
@@ -54,7 +54,7 @@ type Laundry = { id, name, email, phone, location, adminId, status: 'active'|'in
   hasBilling, hasEmailService, hasSmSService, nuit, vatRate, createdAt, operators: number };
 ```
 
-`grace` = expirou há menos de `SUBSCRIPTION_GRACE_DAYS` dias: tudo funciona, mas deve mostrar-se aviso.
+Quando a data de fim passa, o estado muda logo para `expired` (sem período de tolerância).
 
 ## Subscrição (admin)
 
@@ -67,7 +67,7 @@ type Laundry = { id, name, email, phone, location, adminId, status: 'active'|'in
 
 | Método | Rota | Corpo / Query |
 |---|---|---|
-| GET | `/platform/overview` | `{ tenants: { total, trial, active, grace, expired, cancelled, expiringIn7Days, newThisMonth, mrr }, payments: { thisMonth, lastMonth, total }, usage: { laundries, ordersThisMonth }, recentPayments[], expiringSoon[] }` |
+| GET | `/platform/overview` | `{ tenants: { total, trial, active, expired, cancelled, expiringIn7Days, newThisMonth, mrr }, payments: { thisMonth, lastMonth, total }, usage: { laundries, ordersThisMonth }, recentPayments[], expiringSoon[] }` |
 | GET | `/platform/tenants` | `?search&status&page&limit` → paginado de `{ id, username, email, phone, status, adminType, createdAt, subscription: { status, expiresAt, planId, planName, monthlyPrice }, laundries, laundryNames[], lastOrderAt }` |
 | POST | `/platform/tenants` | `{ user: { username, email, phone, password, adminType }, laundries: [{ name, phone, location, email? }], subscription: { planId, trialDays? } }` |
 | GET | `/platform/tenants/:adminId` | detalhe: utilizador + `subscription` (como `/subscription/me`) + `laundries[]` + `smsBalance` |

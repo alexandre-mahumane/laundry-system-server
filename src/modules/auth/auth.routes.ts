@@ -45,7 +45,6 @@ async function sessionFor(auth: AuthUser) {
       status: subscription.status,
       canWrite: subscription.canWrite,
       expiresAt: subscription.expiresAt,
-      graceEndsAt: subscription.graceEndsAt,
       daysLeft: subscription.daysLeft,
       plan: subscription.plan && {
         id: subscription.plan.id,

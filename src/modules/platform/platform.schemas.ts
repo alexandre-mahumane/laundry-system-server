@@ -49,6 +49,14 @@ export const paymentSchema = z.object({
   notes: optionalText(500),
 });
 
+export const quoteSchema = z.object({
+  planId: z.uuid().optional(),
+  months: z.coerce.number().int().min(1).max(36),
+  amount: moneySchema.optional(),
+  validDays: z.coerce.number().int().min(1).max(90).optional(),
+  notes: optionalText(500),
+});
+
 export const updateSubscriptionSchema = z.object({
   planId: z.uuid().optional(),
   expiresAt: z.coerce.date().optional(),
@@ -61,5 +69,5 @@ export const smsCreditSchema = z.object({
 
 export const listTenantsSchema = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),
-  status: z.enum(['trial', 'active', 'grace', 'expired', 'cancelled']).optional(),
+  status: z.enum(['trial', 'active', 'expired', 'cancelled']).optional(),
 });

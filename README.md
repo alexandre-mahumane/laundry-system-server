@@ -12,8 +12,7 @@ Contrato completo dos endpoints: [docs/API.md](docs/API.md).
 | `admin` | Cliente do SaaS (dono da lavandaria) | `single` (1 lavandaria) ou `multi` (rede). Gere serviços, operadores, relatórios |
 | `operator` | Funcionário | Regista e atualiza pedidos e clientes da sua lavandaria |
 
-**Subscrições**: cada admin tem uma subscrição (`trial` → `active`). Quando expira há `SUBSCRIPTION_GRACE_DAYS` dias de tolerância.
-Depois disso, o admin e os operadores continuam a conseguir **consultar** os dados, mas a API recusa escritas com `402 SUBSCRIPTION_EXPIRED`.
+**Subscrições**: cada admin tem uma subscrição (`trial` → `active`). Quando expira não há tolerância: o admin e os operadores continuam a conseguir **consultar** os dados, mas a API recusa escritas com `402 SUBSCRIPTION_EXPIRED`.
 Os pagamentos (M-Pesa, e-Mola, mKesh, transferência, numerário) são registados pelo staff e prolongam a data de fim.
 O plano define o limite de lavandarias e operadores, e quantos SMS são creditados por mês pago.
 
