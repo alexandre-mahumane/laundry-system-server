@@ -22,7 +22,7 @@ const envSchema = z.object({
   SMS_API_URL: z.string().default('https://api.ola.pavulla.com/v1/messages'),
   SMS_API_KEY: z.string().optional(),
   SMS_PROVIDER_ID: z.string().optional(),
-  SMS_SENDER: z.string().default(''),
+  SMS_SENDER: z.string().default('99988'),
 
   // Dados do dono da plataforma (aparecem nos recibos de subscrição)
   PLATFORM_NAME: z.string().default('Lavandaria SaaS'),

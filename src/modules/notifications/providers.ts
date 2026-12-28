@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 import { env, isProduction } from '../../config/env';
 import { toInternational } from '../../helpers/phone';
 
-export const smsConfigured = Boolean(env.SMS_API_KEY && env.SMS_PROVIDER_ID);
+export const smsConfigured = Boolean(env.SMS_API_KEY);
 
 /** Envia um SMS via Pavulla. Sem configuração, apenas regista no log (útil em desenvolvimento). */
 export async function sendSms(phone: string, message: string): Promise<boolean> {
@@ -17,11 +17,20 @@ export async function sendSms(phone: string, message: string): Promise<boolean> 
   }
 
   try {
-    await axios.post(
-      env.SMS_API_URL,
-      { sender: env.SMS_SENDER, recipient, content: message, provider_id: env.SMS_PROVIDER_ID },
-      { headers: { 'Content-Type': 'application/json', Authorization: env.SMS_API_KEY }, timeout: 15_000 },
-    );
+    const authHeader = env.SMS_API_KEY!.startsWith('Bearer ') ? env.SMS_API_KEY! : `Bearer ${env.SMS_API_KEY}`;
+    const payload: Record<string, string> = {
+      sender: env.SMS_SENDER,
+      recipient,
+      content: message,
+    };
+    if (env.SMS_PROVIDER_ID) {
+      payload.provider_id = env.SMS_PROVIDER_ID;
+    }
+
+    await axios.post(env.SMS_API_URL, payload, {
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
+      timeout: 15_000,
+    });
     return true;
   } catch (error: any) {
     console.error('[sms] falha no envio:', error?.response?.data ?? error?.message);
