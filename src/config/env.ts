@@ -43,6 +43,11 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+
+  // Web Push (admin). Sem chaves, as push notifications ficam desativadas.
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:suporte@exemplo.co.mz'),
 });
 
 const parsed = envSchema.safeParse(process.env);

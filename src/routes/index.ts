@@ -13,6 +13,7 @@ import orderRoutes from '../modules/orders/orders.routes';
 import platformRoutes from '../modules/platform/platform.routes';
 import serviceRoutes from '../modules/services/services.routes';
 import smsRoutes from '../modules/sms/sms.routes';
+import pushRoutes from '../modules/notifications/push.routes';
 import subscriptionRoutes from '../modules/subscription/subscription.routes';
 
 const api = Router();
@@ -35,6 +36,7 @@ api.use('/order', orderRoutes);
 api.use('/service', serviceRoutes);
 api.use('/analytics', analyticsRoutes);
 api.use('/sms', smsRoutes);
+api.use('/notifications/push', pushRoutes);
 api.use('/expenses', expenseRoutes);
 api.use('/cash', cashRoutes);
 api.use('/invoices', invoiceRoutes);

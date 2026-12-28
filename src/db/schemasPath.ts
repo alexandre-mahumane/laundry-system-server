@@ -5,4 +5,5 @@ export * from './schema/orders';
 export * from './schema/operators_laundry';
 export * from './schema/sms';
 export * from './schema/subscriptions';
+export * from './schema/push';
 export * from './schema/legacy';

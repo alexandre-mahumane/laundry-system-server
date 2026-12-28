@@ -224,10 +224,22 @@ Definições:
 | GET | `/analytics/weekdays` | `[{ weekday: 0..6 (0=domingo), orders, billed }]` |
 | GET | `/analytics/alerts` | `[{ type, laundryId, laundryName, title, message }]` |
 
+## Push (admin)
+
+| GET | `/notifications/push/vapid-public-key` | `{ publicKey }` — chave pública VAPID |
+|---|---|---|
+| POST | `/notifications/push/subscribe` | `{ endpoint, keys: { p256dh, auth }, userAgent? }` — regista o browser do admin |
+| DELETE | `/notifications/push/subscribe` | `{ endpoint }` — remove a subscrição |
+
+Quando um pedido fica **totalmente pago**, o admin da lavandaria recebe uma notificação push (se tiver ativado no browser). Requer `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
+
 ## SMS (admin)
 
-| GET | `/sms/wallet` | `{ balance, allocations: [{ laundryId, laundryName, smsServiceEnabled, allocated, consumed, available }] }` |
+| GET | `/sms/wallet` | `{ balance, planSmsPerMonth, packs: [{ id, name, quantity, price }], purchases: [{ id, packName, quantity, amount, method, reference, createdAt }], allocations: [{ laundryId, laundryName, smsServiceEnabled, allocated, consumed, available }] }` |
 |---|---|---|
+| POST | `/sms/purchases` | `{ packId, method, reference? }` — compra um pacote ativo e credita a quantidade na carteira (os SMS do plano, creditados na renovação, usam a mesma carteira). `reference` é obrigatória excepto em `cash`. Devolve a carteira. |
 | POST | `/sms/distribute` | `{ laundryId, amount }` (negativo devolve à carteira) → igual a `/sms/wallet` |
 
 Os SMS são descontados da alocação da lavandaria e, se não houver, diretamente da carteira.
+
+Pacotes à venda (staff): `GET/POST /platform/sms-packs`, `PUT /platform/sms-packs/:packId` com `{ name, quantity, price, isActive? }`.
